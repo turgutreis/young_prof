@@ -28,8 +28,8 @@ export function ensureCityTrips(cityGuides?: CityGuidesData | null): CityGuide[]
       subtitle: 'Liman, şehir merkezi, kültür ve lezzet durakları',
       description: 'Duraklar şehir merkezinden liman ve HafenCity yönüne doğru düzenlendi.',
       coverImage:
-        'https://upload.wikimedia.org/wikipedia/commons/b/b7/Hamburg_-_Elbphilharmonie-2851.jpg',
-      coverAlt: 'Hamburg HafenCity ve Elbphilharmonie panoramik manzarası',
+        'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/HamburgSpeicherstadt.jpg/1280px-HamburgSpeicherstadt.jpg',
+      coverAlt: 'Hamburg Speicherstadt gece manzarası',
       mapsQueryUrl: 'https://www.google.com/maps/search/?api=1&query=Hamburg',
       placesIntro: 'Her durağa dokunarak Google Haritalar’da açabilirsiniz.',
       instagramUrl: '',
