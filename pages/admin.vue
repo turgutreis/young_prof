@@ -586,39 +586,176 @@
           <section v-else-if="activeTab === 'routes'" class="editorSection">
             <div class="sectionHeader">
               <div>
-                <h2>🗺️ Gezi Güzergâhları (Hamburg & Frankfurt)</h2>
-                <p>Şehir rehberlerindeki durakları, yemek yerlerini ve camileri düzenleyin.</p>
+                <h2>🗺️ Gezi Güzergâhları ve Şehir Rehberleri</h2>
+                <p>İstediğiniz kadar gezi ekleyin; durakları tek tek, toplu liste yapıştırarak veya PDF'ten içe aktararak düzenleyin.</p>
+              </div>
+              <button class="addBtn" @click="openAddTripModal">
+                ＋ Yeni Gezi Ekle
+              </button>
+            </div>
+
+            <!-- Trip Selector Pills -->
+            <div class="stepTabs" style="margin-bottom: 1.25rem;">
+              <button
+                v-for="trip in cityTripsList"
+                :key="trip.id"
+                :class="['stepPill', { active: selectedTripId === trip.id }]"
+                @click="selectedTripId = trip.id"
+              >
+                📍 {{ trip.name }}
+                <small>({{ trip.stops.length }})</small>
+              </button>
+            </div>
+
+            <div v-if="currentTrip" class="tripEditorWrapper">
+              <!-- Trip Metadata Box -->
+              <div class="cityBox tripMetaCard">
+                <div class="tripMetaHeader">
+                  <h3>🌍 {{ currentTrip.name }} — Genel Bilgiler</h3>
+                  <button class="deleteBtn" @click="confirmDeleteTrip(currentTrip.id)">
+                    🗑 Bu Geziyi Sil
+                  </button>
+                </div>
+
+                <div class="tripMetaGrid">
+                  <div class="tripCoverCol">
+                    <img :src="currentTrip.coverImage || '/og.png'" :alt="currentTrip.name" class="tripCoverPreview" />
+                    <label class="uploadCoverLabel">
+                      📷 Kapak Yükle
+                      <input type="file" accept="image/*" style="display: none;" @change="handleTripCoverUpload" />
+                    </label>
+                  </div>
+
+                  <div class="tripFieldsGrid">
+                    <div class="formGroup">
+                      <label>Şehir / Gezi Adı</label>
+                      <input v-model="currentTrip.name" type="text" placeholder="Örn: İstanbul" />
+                    </div>
+                    <div class="formGroup">
+                      <label>Ülke / Üst Etiket</label>
+                      <input v-model="currentTrip.country" type="text" placeholder="Örn: TÜRKİYE · ŞEHİR REHBERİ" />
+                    </div>
+                    <div class="formGroup">
+                      <label>Alt Başlık</label>
+                      <input v-model="currentTrip.subtitle" type="text" placeholder="Örn: Tarih, kültür ve lezzet durakları" />
+                    </div>
+                    <div class="formGroup">
+                      <label>Instagram Bağlantısı (Opsiyonel)</label>
+                      <input v-model="currentTrip.instagramUrl" type="url" placeholder="https://www.instagram.com/reel/..." />
+                    </div>
+                    <div class="formGroup tripFullCol">
+                      <label>Kısa Açıklama</label>
+                      <input v-model="currentTrip.description" type="text" placeholder="Gezi planı hakkında kısa özet..." />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 01: Stops (Gezilecek Yerler) -->
+              <div class="cityBox">
+                <div class="tripStopsHeader">
+                  <div>
+                    <h3>📍 Gezilecek Yerler ({{ currentTrip.stops.length }})</h3>
+                    <p class="tripSubHint">Google Maps linki boş bırakılırsa yer adı ve şehre göre otomatik oluşturulur.</p>
+                  </div>
+                  <div class="tripQuickActions">
+                    <button type="button" class="bulkImportBtn" @click="openBulkStopsModal">
+                      📋 Toplu Durak Ekle
+                    </button>
+                    <label class="pdfImportBtn" :class="{ disabled: isParsingTripPdf }">
+                      {{ isParsingTripPdf ? '⏳ PDF Okunuyor...' : '📄 PDF\'ten Oku' }}
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        style="display: none;"
+                        :disabled="isParsingTripPdf"
+                        @change="handleTripPdfUpload"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <div v-for="(stop, sIdx) in currentTrip.stops" :key="sIdx" class="cityStopRow">
+                  <input v-model="stop.name" type="text" placeholder="Yer Adı (Örn: Miniatur Wunderland)" />
+                  <input v-model="stop.note" type="text" placeholder="Not / Kategori (Örn: Müze)" />
+                  <input v-model="stop.href" type="text" placeholder="Google Maps Linki (opsiyonel — otomatik)" />
+                  <button class="deleteBtn" @click="confirmDeleteCityStop(sIdx)">✕</button>
+                </div>
+
+                <button
+                  class="subtleAddBtn"
+                  @click="currentTrip.stops.push({ name: '', note: '', href: '' })"
+                >
+                  ＋ Tek Durak Ekle
+                </button>
+              </div>
+
+              <!-- 02, 03, 04: Food, Prayer Places, Institutions -->
+              <div class="tripListsGrid">
+                <!-- Yemek Yerleri -->
+                <div class="cityBox">
+                  <h4>🍽️ Yemek Yerleri ({{ currentTrip.food.length }})</h4>
+                  <div class="tagInputRow">
+                    <input
+                      v-model="newFoodInput"
+                      type="text"
+                      placeholder="Restoran / Kafe adı ekle..."
+                      @keyup.enter.prevent="addFoodItem"
+                    />
+                    <button type="button" class="miniAddBtn" @click="addFoodItem">Ekle</button>
+                  </div>
+                  <div class="tripChipList">
+                    <span v-for="(item, idx) in currentTrip.food" :key="idx" class="tripChip">
+                      {{ item }}
+                      <button type="button" @click="currentTrip.food.splice(idx, 1)">✕</button>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Camiler / Namaz -->
+                <div class="cityBox">
+                  <h4>🕌 Namaz Kılma İmkânları ({{ currentTrip.prayerPlaces.length }})</h4>
+                  <div class="tagInputRow">
+                    <input
+                      v-model="newPrayerInput"
+                      type="text"
+                      placeholder="Cami / Mescit adı ekle..."
+                      @keyup.enter.prevent="addPrayerItem"
+                    />
+                    <button type="button" class="miniAddBtn" @click="addPrayerItem">Ekle</button>
+                  </div>
+                  <div class="tripChipList">
+                    <span v-for="(item, idx) in currentTrip.prayerPlaces" :key="idx" class="tripChip">
+                      {{ getPlaceName(item) }}
+                      <button type="button" @click="currentTrip.prayerPlaces.splice(idx, 1)">✕</button>
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Kurumlar -->
+                <div class="cityBox">
+                  <h4>🏛️ Kurumlar ({{ currentTrip.institutions.length }})</h4>
+                  <div class="tagInputRow">
+                    <input
+                      v-model="newInstitutionInput"
+                      type="text"
+                      placeholder="Kurum / Dernek adı ekle..."
+                      @keyup.enter.prevent="addInstitutionItem"
+                    />
+                    <button type="button" class="miniAddBtn" @click="addInstitutionItem">Ekle</button>
+                  </div>
+                  <div class="tripChipList">
+                    <span v-for="(item, idx) in currentTrip.institutions" :key="idx" class="tripChip">
+                      {{ item }}
+                      <button type="button" @click="currentTrip.institutions.splice(idx, 1)">✕</button>
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="citiesEditor">
-              <div class="cityBox">
-                <h3>⚓ Hamburg</h3>
-                <h4>Gezilecek Yerler</h4>
-                <div v-for="(stop, sIdx) in content.cityGuides.hamburgStops" :key="sIdx" class="cityStopRow">
-                  <input v-model="stop.name" type="text" placeholder="Yer Adı" />
-                  <input v-model="stop.note" type="text" placeholder="Not (Örn. Seyir terası)" />
-                  <input v-model="stop.href" type="text" placeholder="Google Maps Linki" />
-                  <button class="deleteBtn" @click="confirmDeleteCityStop('hamburg', sIdx)">✕</button>
-                </div>
-                <button class="subtleAddBtn" @click="content.cityGuides.hamburgStops.push({ name: '', note: '', href: '' })">
-                  ＋ Hamburg Durağı Ekle
-                </button>
-              </div>
-
-              <div class="cityBox">
-                <h3>🏙️ Frankfurt</h3>
-                <h4>Gezilecek Yerler</h4>
-                <div v-for="(stop, sIdx) in content.cityGuides.frankfurtStops" :key="sIdx" class="cityStopRow">
-                  <input v-model="stop.name" type="text" placeholder="Yer Adı" />
-                  <input v-model="stop.note" type="text" placeholder="Not (Örn. Tekne turu)" />
-                  <input v-model="stop.href" type="text" placeholder="Google Maps Linki" />
-                  <button class="deleteBtn" @click="confirmDeleteCityStop('frankfurt', sIdx)">✕</button>
-                </div>
-                <button class="subtleAddBtn" @click="content.cityGuides.frankfurtStops.push({ name: '', note: '', href: '' })">
-                  ＋ Frankfurt Durağı Ekle
-                </button>
-              </div>
+            <div v-else class="emptyStateBox">
+              <p>Henüz gezi rehberi eklenmemiş. Sağ üstten yeni bir gezi ekleyebilirsiniz.</p>
             </div>
           </section>
         </main>
@@ -859,16 +996,185 @@
           </form>
         </v-card>
       </v-dialog>
+
+      <!-- ADD NEW TRIP MODAL -->
+      <v-dialog
+        v-model="addTripModal.isOpen"
+        max-width="520px"
+        transition="dialog-top-transition"
+        class="confirmDeleteModal"
+      >
+        <v-card class="confirmCard" theme="dark">
+          <div class="confirmCardHeader">
+            <div class="confirmIconWrapper addBookIconWrapper">
+              <span class="confirmIcon">🗺️</span>
+            </div>
+            <div class="confirmHeaderInfo">
+              <h3 class="confirmTitle">Yeni Gezi Rehberi Ekle</h3>
+              <p class="confirmSubtitle">Yeni bir şehir veya gezi programı oluşturun.</p>
+            </div>
+          </div>
+
+          <form @submit.prevent="submitNewTrip">
+            <v-card-text class="confirmCardBody">
+              <div class="formGroup">
+                <label for="new-trip-name">Şehir / Gezi Adı *</label>
+                <input
+                  id="new-trip-name"
+                  v-model="addTripModal.name"
+                  type="text"
+                  placeholder="Örn: İstanbul, Berlin, Bosna..."
+                  required
+                />
+              </div>
+              <div class="formGroup">
+                <label for="new-trip-country">Ülke / Üst Etiket</label>
+                <input
+                  id="new-trip-country"
+                  v-model="addTripModal.country"
+                  type="text"
+                  placeholder="Örn: TÜRKİYE · ŞEHİR REHBERİ"
+                />
+              </div>
+              <div class="formGroup">
+                <label for="new-trip-subtitle">Alt Başlık</label>
+                <input
+                  id="new-trip-subtitle"
+                  v-model="addTripModal.subtitle"
+                  type="text"
+                  placeholder="Örn: Tarihi yarımada, kültür ve lezzet durakları"
+                />
+              </div>
+              <div class="formGroup">
+                <label for="new-trip-ig">Instagram Bağlantısı (Opsiyonel)</label>
+                <input
+                  id="new-trip-ig"
+                  v-model="addTripModal.instagramUrl"
+                  type="url"
+                  placeholder="https://www.instagram.com/reel/..."
+                />
+              </div>
+            </v-card-text>
+
+            <v-card-actions class="confirmCardActions">
+              <v-spacer />
+              <button type="button" class="confirmBtn cancelBtn" @click="addTripModal.isOpen = false">
+                Vazgeç
+              </button>
+              <button type="submit" class="confirmBtn primarySubmitBtn">
+                ＋ Gezi Oluştur
+              </button>
+            </v-card-actions>
+          </form>
+        </v-card>
+      </v-dialog>
+
+      <!-- BULK ADD STOPS MODAL -->
+      <v-dialog
+        v-model="bulkStopsModal.isOpen"
+        max-width="580px"
+        transition="dialog-top-transition"
+        class="confirmDeleteModal"
+      >
+        <v-card class="confirmCard" theme="dark">
+          <div class="confirmCardHeader">
+            <div class="confirmIconWrapper addBookIconWrapper">
+              <span class="confirmIcon">📋</span>
+            </div>
+            <div class="confirmHeaderInfo">
+              <h3 class="confirmTitle">Toplu Durak Ekle</h3>
+              <p class="confirmSubtitle">Her satıra bir durak yazın veya yapıştırın. Google Maps linki otomatik üretilir.</p>
+            </div>
+          </div>
+
+          <v-card-text class="confirmCardBody">
+            <div class="bulkHintBox">
+              <strong>Format örnekleri:</strong><br />
+              <code>Miniatur Wunderland | Müze</code><br />
+              <code>Elbphilharmonie Plaza - Ücretsiz seyir platformu</code><br />
+              <code>Speicherstadt</code>
+            </div>
+            <textarea
+              v-model="bulkStopsModal.rawText"
+              rows="8"
+              placeholder="Miniatur Wunderland | Müze&#10;Elbphilharmonie Plaza | Seyir terası&#10;Speicherstadt"
+              class="bulkTextarea"
+            ></textarea>
+          </v-card-text>
+
+          <v-card-actions class="confirmCardActions">
+            <v-spacer />
+            <button type="button" class="confirmBtn cancelBtn" @click="bulkStopsModal.isOpen = false">
+              Vazgeç
+            </button>
+            <button type="button" class="confirmBtn primarySubmitBtn" @click="applyBulkStops">
+              ＋ {{ parsedBulkCount }} Durağı Ekle
+            </button>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- PDF TRIP PREVIEW MODAL -->
+      <v-dialog
+        v-model="pdfTripModal.isOpen"
+        max-width="640px"
+        transition="dialog-top-transition"
+        class="confirmDeleteModal"
+      >
+        <v-card class="confirmCard" theme="dark">
+          <div class="confirmCardHeader">
+            <div class="confirmIconWrapper addBookIconWrapper">
+              <span class="confirmIcon">📄</span>
+            </div>
+            <div class="confirmHeaderInfo">
+              <h3 class="confirmTitle">PDF'ten Çıkarılan Gezi Verileri</h3>
+              <p class="confirmSubtitle">
+                {{ pdfTripModal.source === 'gemini' ? 'Gemini AI ile analiz edildi.' : 'PDF metin okuyucu ile çıkarıldı.' }}
+                Eklemek istediklerinizi onaylayın.
+              </p>
+            </div>
+          </div>
+
+          <v-card-text class="confirmCardBody">
+            <div class="pdfPreviewSummary">
+              <div class="pdfPreviewChip">📍 {{ pdfTripModal.stops.length }} Durak</div>
+              <div class="pdfPreviewChip">🍽️ {{ pdfTripModal.food.length }} Yemek Yeri</div>
+              <div class="pdfPreviewChip">🕌 {{ pdfTripModal.prayerPlaces.length }} Cami / Namaz</div>
+              <div class="pdfPreviewChip">🏛️ {{ pdfTripModal.institutions.length }} Kurum</div>
+            </div>
+
+            <div v-if="pdfTripModal.stops.length" class="pdfPreviewList">
+              <div v-for="(s, idx) in pdfTripModal.stops" :key="idx" class="pdfPreviewRow">
+                <span>{{ String(idx + 1).padStart(2, '0') }}.</span>
+                <strong>{{ s.name }}</strong>
+                <small v-if="s.note">— {{ s.note }}</small>
+              </div>
+            </div>
+            <p v-else class="kdEmptyText">PDF içinde durak bulunamadı.</p>
+          </v-card-text>
+
+          <v-card-actions class="confirmCardActions">
+            <v-spacer />
+            <button type="button" class="confirmBtn cancelBtn" @click="pdfTripModal.isOpen = false">
+              Vazgeç
+            </button>
+            <button type="button" class="confirmBtn primarySubmitBtn" @click="applyPdfExtractedTrip">
+              ✓ Geziye Ekle
+            </button>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import type { SiteContent, CurriculumTopic, CurriculumFile } from '~/types'
+import type { SiteContent, CurriculumTopic, CurriculumFile, CityGuide, CityStop } from '~/types'
 import { getInitialSiteContent } from '~/data/initial-content'
 import { curriculumSteps } from '~/data/curriculum'
 import { sortCurriculumTopics, formatTurkishTitle } from '~/utils/r2'
+import { ensureCityTrips, parseBulkStopsText, getPlaceName } from '~/utils/cityGuides'
 
 useSeoMeta({
   title: 'Yönetici Paneli · Young Professionals EU',
@@ -1028,7 +1334,12 @@ async function loadContent() {
     const data = await $fetch<SiteContent>('/api/content')
     if (data) {
       sortAllCurriculumSteps(data)
+      if (!data.cityGuides) data.cityGuides = {}
+      data.cityGuides.trips = ensureCityTrips(data.cityGuides)
       content.value = data
+      if (!selectedTripId.value && data.cityGuides.trips.length > 0) {
+        selectedTripId.value = data.cityGuides.trips[0].id
+      }
     }
   } catch (err) {
     console.warn('Could not load remote content, using default:', err)
@@ -1524,10 +1835,115 @@ function confirmDeletePlatform(pIdx: number) {
   })
 }
 
-function confirmDeleteCityStop(city: 'hamburg' | 'frankfurt', sIdx: number) {
-  const stops = city === 'hamburg' ? content.value.cityGuides.hamburgStops : content.value.cityGuides.frankfurtStops
-  const stop = stops[sIdx]
-  const cityName = city === 'hamburg' ? 'Hamburg' : 'Frankfurt'
+// Dynamic City Guides / Trips State & Actions
+const selectedTripId = ref<string>('')
+const newFoodInput = ref('')
+const newPrayerInput = ref('')
+const newInstitutionInput = ref('')
+const isParsingTripPdf = ref(false)
+
+const cityTripsList = computed<CityGuide[]>(() => {
+  if (!content.value.cityGuides) {
+    content.value.cityGuides = { trips: [] }
+  }
+  if (!Array.isArray(content.value.cityGuides.trips) || content.value.cityGuides.trips.length === 0) {
+    content.value.cityGuides.trips = ensureCityTrips(content.value.cityGuides)
+  }
+  return content.value.cityGuides.trips
+})
+
+const currentTrip = computed<CityGuide | null>(() => {
+  const list = cityTripsList.value
+  if (!list.length) return null
+  return list.find((t) => t.id === selectedTripId.value) || list[0]
+})
+
+const addTripModal = ref({
+  isOpen: false,
+  name: '',
+  country: '',
+  subtitle: '',
+  instagramUrl: ''
+})
+
+function openAddTripModal() {
+  addTripModal.value = {
+    isOpen: true,
+    name: '',
+    country: 'ALMANYA · ŞEHİR REHBERİ',
+    subtitle: '',
+    instagramUrl: ''
+  }
+}
+
+function submitNewTrip() {
+  const name = addTripModal.value.name.trim()
+  if (!name) return
+
+  const baseId = name
+    .toLowerCase()
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'gezi'
+
+  const id = cityTripsList.value.some((t) => t.id === baseId)
+    ? `${baseId}-${Date.now().toString().slice(-4)}`
+    : baseId
+
+  const newTrip: CityGuide = {
+    id,
+    name,
+    country: addTripModal.value.country.trim() || 'GEZİ REHBERİ',
+    subtitle: addTripModal.value.subtitle.trim() || `${name} gezi durakları ve öneriler`,
+    description: `${name} için gezi durakları, yemek yerleri ve camiler.`,
+    coverImage: '/og.png',
+    coverAlt: `${name} gezi rehberi`,
+    mapsQueryUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`,
+    placesIntro: 'Her durağa dokunarak Google Haritalar’da açabilirsiniz.',
+    instagramUrl: addTripModal.value.instagramUrl.trim() || '',
+    stops: [],
+    food: [],
+    prayerPlaces: [],
+    institutions: []
+  }
+
+  cityTripsList.value.push(newTrip)
+  selectedTripId.value = newTrip.id
+  addTripModal.value.isOpen = false
+  feedbackType.value = 'success'
+  feedbackMsg.value = `"${name}" gezisi eklendi! Durakları ekleyip kaydetmeyi unutmayın.`
+  setTimeout(() => { feedbackMsg.value = '' }, 4000)
+}
+
+function confirmDeleteTrip(tripId: string) {
+  const idx = cityTripsList.value.findIndex((t) => t.id === tripId)
+  if (idx === -1) return
+  const trip = cityTripsList.value[idx]
+  triggerConfirm({
+    title: 'Gezi Rehberini Sil',
+    message: 'Bu gezi rehberini ve içindeki tüm durakları silmek istediğinizden emin misiniz?',
+    itemName: trip.name,
+    confirmText: 'Evet, Geziyi Sil',
+    icon: '🗺️',
+    onConfirm: () => {
+      cityTripsList.value.splice(idx, 1)
+      selectedTripId.value = cityTripsList.value[0]?.id || ''
+      feedbackType.value = 'success'
+      feedbackMsg.value = `"${trip.name}" gezi rehberi silindi.`
+      setTimeout(() => { feedbackMsg.value = '' }, 3000)
+    }
+  })
+}
+
+function confirmDeleteCityStop(sIdx: number) {
+  if (!currentTrip.value) return
+  const stop = currentTrip.value.stops[sIdx]
+  const cityName = currentTrip.value.name
   triggerConfirm({
     title: `${cityName} Gezi Durağını Sil`,
     message: `Bu durağı ${cityName} gezi rehberinden silmek istediğinizden emin misiniz?`,
@@ -1535,12 +1951,144 @@ function confirmDeleteCityStop(city: 'hamburg' | 'frankfurt', sIdx: number) {
     confirmText: 'Evet, Sil',
     icon: '🗺️',
     onConfirm: () => {
-      stops.splice(sIdx, 1)
+      currentTrip.value?.stops.splice(sIdx, 1)
       feedbackType.value = 'success'
       feedbackMsg.value = `${cityName} durağı silindi.`
       setTimeout(() => { feedbackMsg.value = '' }, 3000)
     }
   })
+}
+
+async function handleTripCoverUpload(e: Event) {
+  const target = e.target as HTMLInputElement
+  if (!target.files || !target.files[0] || !currentTrip.value) return
+  const file = target.files[0]
+  try {
+    const res = await uploadFileToR2Client(file, 'trips')
+    if (res.success && res.href) {
+      currentTrip.value.coverImage = res.href
+      feedbackType.value = 'success'
+      feedbackMsg.value = 'Gezi kapak görseli güncellendi!'
+      setTimeout(() => { feedbackMsg.value = '' }, 3000)
+    }
+  } catch (err: any) {
+    alert('Kapak yüklenemedi: ' + (err.data?.statusMessage || err.message))
+  } finally {
+    target.value = ''
+  }
+}
+
+function addFoodItem() {
+  const val = newFoodInput.value.trim()
+  if (!val || !currentTrip.value) return
+  currentTrip.value.food.push(val)
+  newFoodInput.value = ''
+}
+
+function addPrayerItem() {
+  const val = newPrayerInput.value.trim()
+  if (!val || !currentTrip.value) return
+  currentTrip.value.prayerPlaces.push(val)
+  newPrayerInput.value = ''
+}
+
+function addInstitutionItem() {
+  const val = newInstitutionInput.value.trim()
+  if (!val || !currentTrip.value) return
+  currentTrip.value.institutions.push(val)
+  newInstitutionInput.value = ''
+}
+
+const bulkStopsModal = ref({
+  isOpen: false,
+  rawText: ''
+})
+
+const parsedBulkCount = computed(() => parseBulkStopsText(bulkStopsModal.value.rawText).length)
+
+function openBulkStopsModal() {
+  bulkStopsModal.value = {
+    isOpen: true,
+    rawText: ''
+  }
+}
+
+function applyBulkStops() {
+  if (!currentTrip.value) return
+  const parsed = parseBulkStopsText(bulkStopsModal.value.rawText)
+  if (!parsed.length) return
+  currentTrip.value.stops.push(...parsed)
+  bulkStopsModal.value.isOpen = false
+  feedbackType.value = 'success'
+  feedbackMsg.value = `${parsed.length} durak "${currentTrip.value.name}" gezisine eklendi!`
+  setTimeout(() => { feedbackMsg.value = '' }, 3500)
+}
+
+const pdfTripModal = ref({
+  isOpen: false,
+  source: 'local-pdf' as 'gemini' | 'local-pdf',
+  stops: [] as CityStop[],
+  food: [] as string[],
+  prayerPlaces: [] as string[],
+  institutions: [] as string[]
+})
+
+async function handleTripPdfUpload(e: Event) {
+  const target = e.target as HTMLInputElement
+  if (!target.files || !target.files[0]) return
+  const file = target.files[0]
+
+  isParsingTripPdf.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+
+    const res = await $fetch<{
+      success: boolean
+      source: 'gemini' | 'local-pdf'
+      extracted: {
+        city?: string
+        stops: CityStop[]
+        food: string[]
+        prayerPlaces: string[]
+        institutions: string[]
+      }
+    }>('/api/admin/parse-trip-pdf', {
+      method: 'POST',
+      body: formData
+    })
+
+    if (res.success && res.extracted) {
+      pdfTripModal.value = {
+        isOpen: true,
+        source: res.source,
+        stops: res.extracted.stops || [],
+        food: res.extracted.food || [],
+        prayerPlaces: res.extracted.prayerPlaces || [],
+        institutions: res.extracted.institutions || []
+      }
+    }
+  } catch (err: any) {
+    feedbackType.value = 'error'
+    feedbackMsg.value = err.data?.statusMessage || 'PDF okunamadı.'
+    setTimeout(() => { feedbackMsg.value = '' }, 4000)
+  } finally {
+    isParsingTripPdf.value = false
+    target.value = ''
+  }
+}
+
+function applyPdfExtractedTrip() {
+  if (!currentTrip.value) return
+  const { stops, food, prayerPlaces, institutions } = pdfTripModal.value
+  if (stops.length) currentTrip.value.stops.push(...stops)
+  if (food.length) currentTrip.value.food.push(...food)
+  if (prayerPlaces.length) currentTrip.value.prayerPlaces.push(...prayerPlaces)
+  if (institutions.length) currentTrip.value.institutions.push(...institutions)
+  pdfTripModal.value.isOpen = false
+  feedbackType.value = 'success'
+  feedbackMsg.value = `PDF verileri "${currentTrip.value.name}" gezisine aktarıldı!`
+  setTimeout(() => { feedbackMsg.value = '' }, 3500)
 }
 
 function openNewEmptyTopic() {
@@ -3364,6 +3912,255 @@ input:focus, textarea:focus, select:focus {
 
   .addBookCoverCol {
     width: 100%;
+  }
+}
+
+/* Dynamic Trip Editor */
+.tripEditorWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.tripMetaHeader,
+.tripStopsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.tripMetaHeader h3,
+.tripStopsHeader h3 {
+  margin: 0;
+}
+
+.tripSubHint {
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.tripMetaGrid {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+}
+
+.tripCoverCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 140px;
+  flex-shrink: 0;
+}
+
+.tripCoverPreview {
+  width: 140px;
+  height: 95px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #2e2e3e;
+  background: #0d0d12;
+}
+
+.tripFieldsGrid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.tripFullCol {
+  grid-column: 1 / -1;
+}
+
+.tripQuickActions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.bulkImportBtn,
+.pdfImportBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.bulkImportBtn {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.bulkImportBtn:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+.pdfImportBtn {
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #d8b4fe;
+}
+
+.pdfImportBtn:hover:not(.disabled) {
+  background: rgba(168, 85, 247, 0.24);
+}
+
+.pdfImportBtn.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tripListsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+}
+
+.tagInputRow {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.tagInputRow input {
+  flex: 1;
+  min-width: 0;
+}
+
+.miniAddBtn {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tripChipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tripChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #1a1a26;
+  border: 1px solid #2e2e3e;
+  color: #e2e8f0;
+  padding: 0.3rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+}
+
+.tripChip button {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0;
+  line-height: 1;
+}
+
+.tripChip button:hover {
+  color: #f87171;
+}
+
+.bulkHintBox {
+  background: #0d0d12;
+  border: 1px solid #262636;
+  border-radius: 8px;
+  padding: 0.75rem;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.bulkHintBox code {
+  color: #7dd3fc;
+}
+
+.bulkTextarea {
+  width: 100%;
+  background: #0d0d12;
+  border: 1px solid #2e2e3e;
+  border-radius: 8px;
+  color: #f1f5f9;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.pdfPreviewSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pdfPreviewChip {
+  background: #0d0d12;
+  border: 1px solid #2e2e3e;
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.pdfPreviewList {
+  max-height: 240px;
+  overflow-y: auto;
+  background: #0d0d12;
+  border: 1px solid #262636;
+  border-radius: 8px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pdfPreviewRow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.pdfPreviewRow span {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.pdfPreviewRow small {
+  color: #94a3b8;
+}
+
+@media (max-width: 720px) {
+  .tripMetaGrid {
+    flex-direction: column;
+  }
+
+  .tripFieldsGrid {
+    width: 100%;
+    grid-template-columns: 1fr;
   }
 }
 </style>

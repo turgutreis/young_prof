@@ -290,283 +290,160 @@
             <!-- 04 GEZİ GÜZERGAHLARI PANEL -->
             <template v-else-if="openCategory === 'routes'">
               <div class="citiesPanel">
-                <!-- Hamburg City Guide -->
-                <button
-                  class="cityCoverCard"
-                  :aria-expanded="openCity === 'hamburg'"
-                  @click="toggleCity('hamburg')"
-                >
-                  <img
-                    src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/HamburgSpeicherstadt.jpg/1280px-HamburgSpeicherstadt.jpg"
-                    alt="Hamburg Speicherstadt gece manzarası"
-                  />
-                  <span class="cityShade"></span>
-                  <div>
-                    <span>ALMANYA · ŞEHİR REHBERİ</span>
-                    <h4>Hamburg</h4>
-                    <p>Liman, tarih, kültür ve lezzet durakları</p>
-                  </div>
-                  <b>{{ openCity === 'hamburg' ? 'Rehberi kapat −' : 'Güzergâhı aç →' }}</b>
-                </button>
-
-                <div v-if="openCity === 'hamburg'" class="cityGuide">
-                  <div class="cityGuideIntro">
+                <template v-for="trip in cityTrips" :key="trip.id">
+                  <button
+                    class="cityCoverCard"
+                    :aria-expanded="openCity === trip.id"
+                    @click="toggleCity(trip.id)"
+                  >
+                    <img
+                      :src="trip.coverImage || '/og.png'"
+                      :alt="trip.coverAlt || trip.name"
+                    />
+                    <span class="cityShade"></span>
                     <div>
-                      <span>HAMBURG · GEZİ PLANI</span>
-                      <h4>Şehri adım adım keşfet</h4>
-                      <p>Duraklar şehir merkezinden liman ve HafenCity yönüne doğru düzenlendi.</p>
+                      <span>{{ trip.country || 'GEZİ REHBERİ' }}</span>
+                      <h4>{{ trip.name }}</h4>
+                      <p>{{ trip.subtitle }}</p>
                     </div>
-                    <a href="https://www.google.com/maps/search/?api=1&query=Hamburg" target="_blank" rel="noreferrer">
-                      Hamburg haritası ↗
-                    </a>
-                  </div>
+                    <b>{{ openCity === trip.id ? 'Rehberi kapat −' : 'Güzergâhı aç →' }}</b>
+                  </button>
 
-                  <!-- 01 Places -->
-                  <section class="guideBlock routeBlock">
-                    <div class="guideNumber">01</div>
-                    <div>
-                      <button
-                        class="guideSectionToggle"
-                        :aria-expanded="openGuideSection === 'hamburg-places'"
-                        @click="toggleGuideSection('hamburg-places')"
-                      >
-                        <span>Gezilecek yerler</span>
-                        <b>{{ openGuideSection === 'hamburg-places' ? '−' : '+' }}</b>
-                      </button>
-                      <p v-if="openGuideSection === 'hamburg-places'" class="guideHint">
-                        Her durağa dokunarak Google Haritalar’da açabilirsiniz.
-                      </p>
-                      <div v-if="openGuideSection === 'hamburg-places'" class="routeTimeline">
+                  <div v-if="openCity === trip.id" class="cityGuide">
+                    <div class="cityGuideIntro">
+                      <div>
+                        <span>{{ trip.name.toUpperCase() }} · GEZİ PLANI</span>
+                        <h4>{{ trip.name }}’u adım adım keşfet</h4>
+                        <p>{{ trip.description || trip.subtitle }}</p>
+                      </div>
+                      <div class="cityGuideLinks">
                         <a
-                          v-for="(stop, index) in cityGuidesData.hamburgStops"
-                          :key="stop.name"
-                          :href="stop.href"
+                          :href="trip.mapsQueryUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trip.name)}`"
                           target="_blank"
                           rel="noreferrer"
                         >
-                          <span>{{ String(index + 1).padStart(2, '0') }}</span>
-                          <div>
-                            <b>{{ stop.name }}</b>
-                            <small v-if="stop.note">{{ stop.note }}</small>
-                          </div>
-                          <i>↗</i>
+                          {{ trip.name }} haritası ↗
                         </a>
-                      </div>
-                    </div>
-                  </section>
-
-                  <!-- 02 & 03 Columns -->
-                  <div class="guideColumns">
-                    <section class="guideBlock">
-                      <div class="guideNumber">02</div>
-                      <div>
-                        <button
-                          class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === 'hamburg-food'"
-                          @click="toggleGuideSection('hamburg-food')"
-                        >
-                          <span>Yemek yerleri</span>
-                          <b>{{ openGuideSection === 'hamburg-food' ? '−' : '+' }}</b>
-                        </button>
-                        <div v-if="openGuideSection === 'hamburg-food'" class="guideLinkList">
-                          <a
-                            v-for="place in cityGuidesData.hamburgFood"
-                            :key="place"
-                            :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} Hamburg`)}`"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span>{{ place }}</span>
-                            <i>↗</i>
-                          </a>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section class="guideBlock">
-                      <div class="guideNumber">03</div>
-                      <div>
-                        <button
-                          class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === 'hamburg-prayer'"
-                          @click="toggleGuideSection('hamburg-prayer')"
-                        >
-                          <span>Namaz kılma imkânları</span>
-                          <b>{{ openGuideSection === 'hamburg-prayer' ? '−' : '+' }}</b>
-                        </button>
-                        <div v-if="openGuideSection === 'hamburg-prayer'" class="guideLinkList">
-                          <a
-                            v-for="place in cityGuidesData.hamburgMosques"
-                            :key="place.name"
-                            :href="place.href"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span>{{ place.name }}</span>
-                            <i>↗</i>
-                          </a>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-
-                  <!-- 04 Institutions -->
-                  <section class="guideBlock institutionsBlock">
-                    <div class="guideNumber">04</div>
-                    <div>
-                      <button
-                        class="guideSectionToggle"
-                        :aria-expanded="openGuideSection === 'hamburg-institutions'"
-                        @click="toggleGuideSection('hamburg-institutions')"
-                      >
-                        <span>Kurumlar</span>
-                        <b>{{ openGuideSection === 'hamburg-institutions' ? '−' : '+' }}</b>
-                      </button>
-                      <div v-if="openGuideSection === 'hamburg-institutions'" class="institutionTags">
-                        <span v-for="name in cityGuidesData.hamburgInstitutions" :key="name">{{ name }}</span>
-                      </div>
-                    </div>
-                  </section>
-                </div>
-
-                <!-- Frankfurt City Guide -->
-                <button
-                  class="cityCoverCard"
-                  :aria-expanded="openCity === 'frankfurt'"
-                  @click="toggleCity('frankfurt')"
-                >
-                  <img
-                    src="https://upload.wikimedia.org/wikipedia/commons/1/1c/Frankfurt_am_Main_2011_Skyline_origres.jpg"
-                    alt="Frankfurt silüeti ve Main Nehri gece manzarası"
-                  />
-                  <span class="cityShade"></span>
-                  <div>
-                    <span>ALMANYA · ŞEHİR REHBERİ</span>
-                    <h4>Frankfurt</h4>
-                    <p>Main Nehri, kültür, etkinlik ve lezzet durakları</p>
-                  </div>
-                  <b>{{ openCity === 'frankfurt' ? 'Rehberi kapat −' : 'Güzergâhı aç →' }}</b>
-                </button>
-
-                <div v-if="openCity === 'frankfurt'" class="cityGuide">
-                  <div class="cityGuideIntro">
-                    <div>
-                      <span>FRANKFURT · GEZİ PLANI</span>
-                      <h4>Frankfurt’u adım adım keşfet</h4>
-                      <p>Main Nehri çevresindeki gezi, yemek, kurum ve namaz imkânları düzenlendi.</p>
-                    </div>
-                    <a href="https://www.google.com/maps/search/?api=1&query=Frankfurt" target="_blank" rel="noreferrer">
-                      Frankfurt haritası ↗
-                    </a>
-                  </div>
-
-                  <!-- 01 Places -->
-                  <section class="guideBlock routeBlock">
-                    <div class="guideNumber">01</div>
-                    <div>
-                      <button
-                        class="guideSectionToggle"
-                        :aria-expanded="openGuideSection === 'frankfurt-places'"
-                        @click="toggleGuideSection('frankfurt-places')"
-                      >
-                        <span>Gezilecek yerler</span>
-                        <b>{{ openGuideSection === 'frankfurt-places' ? '−' : '+' }}</b>
-                      </button>
-                      <p v-if="openGuideSection === 'frankfurt-places'" class="guideHint">
-                        Her durağa dokunarak harita veya etkinlik bilgilerini açabilirsiniz.
-                      </p>
-                      <div v-if="openGuideSection === 'frankfurt-places'" class="routeTimeline">
                         <a
-                          v-for="(stop, index) in cityGuidesData.frankfurtStops"
-                          :key="stop.name"
-                          :href="stop.href || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.query || stop.name)}`"
+                          v-if="trip.instagramUrl"
+                          :href="trip.instagramUrl"
                           target="_blank"
                           rel="noreferrer"
+                          class="cityInstagramLink"
                         >
-                          <span>{{ String(index + 1).padStart(2, '0') }}</span>
-                          <div>
-                            <b>{{ stop.name }}</b>
-                            <small v-if="stop.note">{{ stop.note }}</small>
-                          </div>
-                          <i>↗</i>
+                          📸 Instagram ↗
                         </a>
                       </div>
                     </div>
-                  </section>
 
-                  <!-- 02 & 03 Columns -->
-                  <div class="guideColumns">
-                    <section class="guideBlock">
-                      <div class="guideNumber">02</div>
+                    <!-- 01 Places -->
+                    <section v-if="trip.stops.length" class="guideBlock routeBlock">
+                      <div class="guideNumber">01</div>
                       <div>
                         <button
                           class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === 'frankfurt-food'"
-                          @click="toggleGuideSection('frankfurt-food')"
+                          :aria-expanded="openGuideSection === `${trip.id}-places`"
+                          @click="toggleGuideSection(`${trip.id}-places`)"
                         >
-                          <span>Yemek yerleri</span>
-                          <b>{{ openGuideSection === 'frankfurt-food' ? '−' : '+' }}</b>
+                          <span>Gezilecek yerler</span>
+                          <b>{{ openGuideSection === `${trip.id}-places` ? '−' : '+' }}</b>
                         </button>
-                        <div v-if="openGuideSection === 'frankfurt-food'" class="guideLinkList">
+                        <p v-if="openGuideSection === `${trip.id}-places`" class="guideHint">
+                          {{ trip.placesIntro || 'Her durağa dokunarak Google Haritalar’da açabilirsiniz.' }}
+                        </p>
+                        <div v-if="openGuideSection === `${trip.id}-places`" class="routeTimeline">
                           <a
-                            v-for="place in cityGuidesData.frankfurtFood"
-                            :key="place"
-                            :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} Frankfurt`)}`"
+                            v-for="(stop, index) in trip.stops"
+                            :key="`${trip.id}-stop-${index}`"
+                            :href="getStopMapHref(stop, trip.name)"
                             target="_blank"
                             rel="noreferrer"
                           >
-                            <span>{{ place }}</span>
+                            <span>{{ String(index + 1).padStart(2, '0') }}</span>
+                            <div>
+                              <b>{{ stop.name }}</b>
+                              <small v-if="stop.note">{{ stop.note }}</small>
+                            </div>
                             <i>↗</i>
                           </a>
                         </div>
                       </div>
                     </section>
 
-                    <section class="guideBlock">
-                      <div class="guideNumber">03</div>
+                    <!-- 02 & 03 Columns -->
+                    <div v-if="trip.food.length || trip.prayerPlaces.length" class="guideColumns">
+                      <section v-if="trip.food.length" class="guideBlock">
+                        <div class="guideNumber">02</div>
+                        <div>
+                          <button
+                            class="guideSectionToggle"
+                            :aria-expanded="openGuideSection === `${trip.id}-food`"
+                            @click="toggleGuideSection(`${trip.id}-food`)"
+                          >
+                            <span>Yemek yerleri</span>
+                            <b>{{ openGuideSection === `${trip.id}-food` ? '−' : '+' }}</b>
+                          </button>
+                          <div v-if="openGuideSection === `${trip.id}-food`" class="guideLinkList">
+                            <a
+                              v-for="place in trip.food"
+                              :key="place"
+                              :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} ${trip.name}`)}`"
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <span>{{ place }}</span>
+                              <i>↗</i>
+                            </a>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section v-if="trip.prayerPlaces.length" class="guideBlock">
+                        <div class="guideNumber">03</div>
+                        <div>
+                          <button
+                            class="guideSectionToggle"
+                            :aria-expanded="openGuideSection === `${trip.id}-prayer`"
+                            @click="toggleGuideSection(`${trip.id}-prayer`)"
+                          >
+                            <span>Namaz kılma imkânları</span>
+                            <b>{{ openGuideSection === `${trip.id}-prayer` ? '−' : '+' }}</b>
+                          </button>
+                          <div v-if="openGuideSection === `${trip.id}-prayer`" class="guideLinkList">
+                            <a
+                              v-for="(place, pIdx) in trip.prayerPlaces"
+                              :key="`${trip.id}-prayer-${pIdx}`"
+                              :href="getPlaceMapHref(place, trip.name)"
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <span>{{ getPlaceName(place) }}</span>
+                              <i>↗</i>
+                            </a>
+                          </div>
+                        </div>
+                      </section>
+                    </div>
+
+                    <!-- 04 Institutions -->
+                    <section v-if="trip.institutions.length" class="guideBlock institutionsBlock">
+                      <div class="guideNumber">04</div>
                       <div>
                         <button
                           class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === 'frankfurt-prayer'"
-                          @click="toggleGuideSection('frankfurt-prayer')"
+                          :aria-expanded="openGuideSection === `${trip.id}-institutions`"
+                          @click="toggleGuideSection(`${trip.id}-institutions`)"
                         >
-                          <span>Namaz kılma imkânları</span>
-                          <b>{{ openGuideSection === 'frankfurt-prayer' ? '−' : '+' }}</b>
+                          <span>Kurumlar</span>
+                          <b>{{ openGuideSection === `${trip.id}-institutions` ? '−' : '+' }}</b>
                         </button>
-                        <div v-if="openGuideSection === 'frankfurt-prayer'" class="guideLinkList">
-                          <a
-                            v-for="place in cityGuidesData.frankfurtPrayer"
-                            :key="place"
-                            :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} Frankfurt`)}`"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span>{{ place }}</span>
-                            <i>↗</i>
-                          </a>
+                        <div v-if="openGuideSection === `${trip.id}-institutions`" class="institutionTags">
+                          <span v-for="name in trip.institutions" :key="name">{{ name }}</span>
                         </div>
                       </div>
                     </section>
                   </div>
-
-                  <!-- 04 Institutions -->
-                  <section class="guideBlock institutionsBlock">
-                    <div class="guideNumber">04</div>
-                    <div>
-                      <button
-                        class="guideSectionToggle"
-                        :aria-expanded="openGuideSection === 'frankfurt-institutions'"
-                        @click="toggleGuideSection('frankfurt-institutions')"
-                      >
-                        <span>Kurumlar</span>
-                        <b>{{ openGuideSection === 'frankfurt-institutions' ? '−' : '+' }}</b>
-                      </button>
-                      <div v-if="openGuideSection === 'frankfurt-institutions'" class="institutionTags">
-                        <span v-for="name in cityGuidesData.frankfurtInstitutions" :key="name">{{ name }}</span>
-                      </div>
-                    </div>
-                  </section>
-                </div>
+                </template>
               </div>
             </template>
 
@@ -726,6 +603,7 @@ import type { SiteContent } from '~/types'
 import { getInitialSiteContent } from '~/data/initial-content'
 import { curriculumSteps } from '~/data/curriculum'
 import { sortCurriculumTopics } from '~/utils/r2'
+import { ensureCityTrips, getStopMapHref, getPlaceMapHref, getPlaceName } from '~/utils/cityGuides'
 
 const runtimeConfig = useRuntimeConfig()
 const appVersion = computed(() => runtimeConfig.public.appVersion || '2.3.1')
@@ -756,6 +634,7 @@ const booksList = computed(() => content.value.readingPlanBooks || fallbackConte
 const platformsList = computed(() => content.value.activityPlatforms || fallbackContent.activityPlatforms)
 const platformDetails = computed(() => content.value.activityPlatformDetails || fallbackContent.activityPlatformDetails)
 const cityGuidesData = computed(() => content.value.cityGuides || fallbackContent.cityGuides)
+const cityTrips = computed(() => ensureCityTrips(cityGuidesData.value))
 const announcementData = computed(() => content.value.announcement || fallbackContent.announcement)
 
 // Scroll State for Dynamic Header

@@ -57,9 +57,11 @@ export interface CityGuide {
   subtitle: string
   description: string
   coverImage: string
-  coverAlt: string
-  mapsQueryUrl: string
-  placesIntro: string
+  coverAlt?: string
+  mapsQueryUrl?: string
+  placesIntro?: string
+  instagramUrl?: string
+  dateLabel?: string
   stops: CityStop[]
   food: string[]
   prayerPlaces: (CityPrayerPlace | string)[]
