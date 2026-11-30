@@ -409,43 +409,69 @@
             <div class="sectionHeader">
               <div>
                 <h2>📢 Duyurular ve Dönem Buluşmaları</h2>
-                <p>Ana sayfadaki duyuru bandını ve buluşma tarihlerini düzenleyin.</p>
+                <p>Ana sayfadaki duyuru slider'ını ve buluşma tarihlerini düzenleyin.</p>
               </div>
+              <button class="addBtn" @click="addNewAnnouncement">
+                ＋ Yeni Duyuru Ekle
+              </button>
             </div>
 
-            <div class="cardBox">
-              <h3>Duyuru Kartı Bilgileri</h3>
+            <!-- Announcement Slide Selector Pills -->
+            <div class="stepTabs" style="margin-bottom: 1.25rem;">
+              <button
+                v-for="(ann, aIdx) in announcementsList"
+                :key="ann.id || aIdx"
+                :class="['stepPill', { active: selectedAnnouncementIdx === aIdx }]"
+                @click="selectedAnnouncementIdx = aIdx"
+              >
+                📢 {{ aIdx + 1 }}. Duyuru
+                <small v-if="ann.title">· {{ ann.title.slice(0, 22) }}{{ ann.title.length > 22 ? '…' : '' }}</small>
+              </button>
+            </div>
+
+            <div class="cardBox" v-if="currentAnnouncement">
+              <div class="tripMetaHeader">
+                <h3>Duyuru Kartı Bilgileri ({{ selectedAnnouncementIdx + 1 }} / {{ announcementsList.length }})</h3>
+                <button
+                  v-if="announcementsList.length > 1"
+                  type="button"
+                  class="deleteBtn"
+                  @click="confirmDeleteAnnouncement(selectedAnnouncementIdx)"
+                >
+                  🗑 Bu Duyuruyu Sil
+                </button>
+              </div>
               <div class="formGrid">
                 <div class="formGroup">
                   <label>Üst Başlık (Eyebrow)</label>
-                  <input v-model="content.announcement.eyebrow" type="text" />
+                  <input v-model="currentAnnouncement.eyebrow" type="text" />
                 </div>
                 <div class="formGroup">
                   <label>Ana Başlık</label>
-                  <input v-model="content.announcement.title" type="text" />
+                  <input v-model="currentAnnouncement.title" type="text" />
                 </div>
               </div>
 
               <div class="formGroup fullWidth">
                 <label>Açıklama Metni</label>
-                <textarea v-model="content.announcement.description" rows="3"></textarea>
+                <textarea v-model="currentAnnouncement.description" rows="3"></textarea>
               </div>
 
               <div class="formGrid">
                 <div class="formGroup">
                   <label>Buton Metni</label>
-                  <input v-model="content.announcement.buttonText" type="text" />
+                  <input v-model="currentAnnouncement.buttonText" type="text" />
                 </div>
                 <div class="formGroup">
                   <label>Buton Bağlantısı (E-posta veya Link)</label>
-                  <input v-model="content.announcement.buttonHref" type="text" />
+                  <input v-model="currentAnnouncement.buttonHref" type="text" />
                 </div>
               </div>
 
               <h3 style="margin-top: 2rem;">Buluşma Tarihleri</h3>
               <div class="meetingsList">
                 <div
-                  v-for="(meeting, mIdx) in content.announcement.meetings"
+                  v-for="(meeting, mIdx) in currentAnnouncement.meetings"
                   :key="mIdx"
                   class="meetingItem"
                 >
@@ -465,7 +491,7 @@
                     🗑
                   </button>
                 </div>
-                <button class="addBtn" @click="content.announcement.meetings.push({ title: 'Yeni Buluşma', dateRange: '01–02', monthYear: 'AY 2026' })">
+                <button class="addBtn" @click="currentAnnouncement.meetings.push({ title: 'Yeni Buluşma', dateRange: '01–02', monthYear: 'AY 2026' })">
                   ＋ Yeni Buluşma Tarihi Ekle
                 </button>
               </div>
@@ -1172,6 +1198,7 @@
 import { ref, computed, onMounted } from 'vue'
 import type { SiteContent, CurriculumTopic, CurriculumFile, CityGuide, CityStop } from '~/types'
 import { getInitialSiteContent } from '~/data/initial-content'
+import { ensureAnnouncementsList, type AnnouncementData } from '~/data/announcements'
 import { curriculumSteps } from '~/data/curriculum'
 import { sortCurriculumTopics, formatTurkishTitle } from '~/utils/r2'
 import { ensureCityTrips, parseBulkStopsText, getPlaceName } from '~/utils/cityGuides'
@@ -1336,9 +1363,13 @@ async function loadContent() {
       sortAllCurriculumSteps(data)
       if (!data.cityGuides) data.cityGuides = {}
       data.cityGuides.trips = ensureCityTrips(data.cityGuides)
+      data.announcements = ensureAnnouncementsList(data.announcement, data.announcements)
       content.value = data
       if (!selectedTripId.value && data.cityGuides.trips.length > 0) {
         selectedTripId.value = data.cityGuides.trips[0].id
+      }
+      if (selectedAnnouncementIdx.value >= data.announcements.length) {
+        selectedAnnouncementIdx.value = 0
       }
     }
   } catch (err) {
@@ -1352,6 +1383,9 @@ async function saveChanges() {
 
   try {
     sortAllCurriculumSteps()
+    if (content.value.announcements && content.value.announcements.length > 0) {
+      content.value.announcement = content.value.announcements[0]
+    }
 
     const res = await $fetch<{ success: boolean; message: string }>('/api/admin/content', {
       method: 'POST',
@@ -1784,8 +1818,62 @@ function confirmRemoveFile(topic: CurriculumTopic, fileIdx: number) {
   })
 }
 
+// Announcements Slider State & Actions
+const selectedAnnouncementIdx = ref(0)
+
+const announcementsList = computed<AnnouncementData[]>(() => {
+  if (!Array.isArray(content.value.announcements) || content.value.announcements.length === 0) {
+    content.value.announcements = ensureAnnouncementsList(
+      content.value.announcement,
+      content.value.announcements
+    )
+  }
+  return content.value.announcements
+})
+
+const currentAnnouncement = computed<AnnouncementData>(() => {
+  return announcementsList.value[selectedAnnouncementIdx.value] || announcementsList.value[0]
+})
+
+function addNewAnnouncement() {
+  const nextNum = announcementsList.value.length + 1
+  announcementsList.value.push({
+    id: `duyuru-${Date.now()}`,
+    eyebrow: 'Yeni duyuru',
+    title: `${nextNum}. Duyuru Başlığı`,
+    description: 'Duyuru açıklamasını buraya yazabilirsiniz.',
+    meetings: [],
+    buttonText: 'Bilgi al ↗',
+    buttonHref: 'mailto:info@young-professionals.eu'
+  })
+  selectedAnnouncementIdx.value = announcementsList.value.length - 1
+}
+
+function confirmDeleteAnnouncement(aIdx: number) {
+  if (announcementsList.value.length <= 1) return
+  const ann = announcementsList.value[aIdx]
+  triggerConfirm({
+    title: 'Duyuruyu Sil',
+    message: 'Bu duyuruyu slider listesinden silmek istediğinizden emin misiniz?',
+    itemName: ann?.title || `${aIdx + 1}. Duyuru`,
+    confirmText: 'Evet, Sil',
+    icon: '📢',
+    onConfirm: () => {
+      announcementsList.value.splice(aIdx, 1)
+      if (selectedAnnouncementIdx.value >= announcementsList.value.length) {
+        selectedAnnouncementIdx.value = Math.max(0, announcementsList.value.length - 1)
+      }
+      feedbackType.value = 'success'
+      feedbackMsg.value = 'Duyuru silindi.'
+      setTimeout(() => { feedbackMsg.value = '' }, 3000)
+    }
+  })
+}
+
 function confirmDeleteMeeting(mIdx: number) {
-  const meeting = content.value.announcement.meetings[mIdx]
+  const meetings = currentAnnouncement.value?.meetings
+  if (!meetings) return
+  const meeting = meetings[mIdx]
   triggerConfirm({
     title: 'Buluşma Tarihini Sil',
     message: 'Bu buluşma tarihini listeden silmek istediğinizden emin misiniz?',
@@ -1793,7 +1881,7 @@ function confirmDeleteMeeting(mIdx: number) {
     confirmText: 'Evet, Sil',
     icon: '📅',
     onConfirm: () => {
-      content.value.announcement.meetings.splice(mIdx, 1)
+      meetings.splice(mIdx, 1)
       feedbackType.value = 'success'
       feedbackMsg.value = 'Buluşma tarihi silindi.'
       setTimeout(() => { feedbackMsg.value = '' }, 3000)

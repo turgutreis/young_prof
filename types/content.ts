@@ -30,5 +30,6 @@ export interface SiteContent {
   activityPlatformDetails: Record<string, ActivityPlatformItem>
   cityGuides: CityGuidesData
   announcement: AnnouncementData
+  announcements?: AnnouncementData[]
   lastUpdated?: string
 }

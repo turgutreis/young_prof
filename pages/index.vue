@@ -1,584 +1,728 @@
 <template>
-  <main id="top">
-    <!-- 1. Header Banner & Sticky Nav -->
-    <div class="topBanner">
-      <a class="brand brandLogo" href="#top" aria-label="Young Professionals EU ana sayfa">
-        <img src="/young-professionals-eu-header.png" alt="Young Professionals EU" />
-      </a>
-    </div>
-
-    <header :class="['topbar', { 'is-scrolled': isScrolled }]">
-      <div class="topbarActions">
-        <a class="scrolledLogo" href="#top" aria-label="Young Professionals ana sayfa">
+  <div class="appleApp" id="top">
+    <!-- 1. Sticky Frosted-Glass Header -->
+    <header :class="['appleHeader', { 'is-scrolled': isScrolled }]">
+      <div class="appleHeaderInner">
+        <button
+          type="button"
+          class="appleBrand"
+          aria-label="Young Professionals ana sayfa"
+          @click="setActiveTab('curriculum')"
+        >
           <img src="/young-professionals-logo.png" alt="Young Professionals" />
-        </a>
-        <nav>
-          <a href="#kaynaklar">Kaynaklar</a>
-          <a href="#duyurular">Duyurular</a>
-          <a href="#sorular">Sorular ve Teklifler</a>
-          <a href="#hakkimizda">Hakkımızda</a>
-          <NuxtLink to="/admin" class="adminNavBtn" title="Yönetici Paneli">⚙️ Admin</NuxtLink>
+          <span>Young Professionals</span>
+        </button>
+
+        <nav class="appleDesktopNav" aria-label="Ana bölümler">
+          <button
+            v-for="tab in navTabs"
+            :key="tab.id"
+            type="button"
+            :class="['appleNavTab', { active: activeTab === tab.id }]"
+            @click="setActiveTab(tab.id)"
+          >
+            {{ tab.label }}
+          </button>
         </nav>
-        <a class="outlineButton" href="#kaynaklar">
-          Bölümleri keşfet <span>↓</span>
-        </a>
+
+        <div class="appleHeaderActions">
+          <NuxtLink to="/admin" class="appleAdminLink" title="Yönetici Paneli">
+            Admin
+          </NuxtLink>
+        </div>
       </div>
+
+      <!-- Mobile Scrollable Tab Strip -->
+      <nav class="appleMobileNav" aria-label="Mobil bölümler">
+        <button
+          v-for="tab in navTabs"
+          :key="`mob-${tab.id}`"
+          type="button"
+          :class="['appleMobileTab', { active: activeTab === tab.id }]"
+          @click="setActiveTab(tab.id)"
+        >
+          {{ tab.label }}
+        </button>
+      </nav>
     </header>
 
-    <!-- 2. Master Interactive Categories (3+2 Grid + Full-width Content Drawer) -->
-    <section class="resources" id="kaynaklar">
-      <div class="categoryGrid">
-        <button
-          v-for="c in categoriesList"
-          :key="c.id"
-          :class="['categoryCard', c.tone, { isActive: openCategory === c.id }]"
-          :aria-expanded="openCategory === c.id"
-          @click="toggleCategory(c.id)"
-        >
-          <div class="cardTop">
-            <span>{{ c.no }}</span>
-            <b>{{ c.icon }}</b>
-          </div>
-          <h3>{{ c.title }}</h3>
-          <p>{{ c.text }}</p>
-          <div class="cardLink">
-            <span>{{ openCategory === c.id ? 'Kapat' : 'İçeriği aç' }}</span>
-            <b>{{ openCategory === c.id ? '−' : '+' }}</b>
-          </div>
-        </button>
-      </div>
-
-      <!-- Active Expanded Panel below Grid -->
-      <transition name="panel-slide">
+    <!-- 2. Main Tabbed Stage (Strict 1-Context-Per-Tab) -->
+    <main class="appleMain">
+      <!-- TAB 1: MÜFREDAT -->
+      <section v-if="activeTab === 'curriculum'" class="appleSection" aria-label="Müfredat">
+        <!-- Duyuru Spotlight Slider -->
         <div
-          v-if="openCategory && activeCategoryData"
-          :class="['activeResourcePanel', activeCategoryData.tone]"
-          id="active-category-panel"
+          v-if="showAnnouncementBanner && announcementsList.length > 0 && currentAnnouncement"
+          class="appleSpotlight"
+          @mouseenter="sliderPaused = true"
+          @mouseleave="sliderPaused = false"
+          @focusin="sliderPaused = true"
+          @focusout="sliderPaused = false"
         >
-          <div class="panelHeader">
-            <div class="panelHeaderLeft">
-              <span class="panelNumber">{{ activeCategoryData.no }}</span>
-              <h3>{{ activeCategoryData.title }}</h3>
+          <button
+            type="button"
+            class="appleSpotlightClose"
+            aria-label="Duyuruyu gizle"
+            title="Gizle"
+            @click="showAnnouncementBanner = false"
+          >
+            ✕
+          </button>
+
+          <div class="appleSpotlightBody">
+            <div class="appleSpotlightCopy">
+              <span v-if="currentAnnouncement.eyebrow" class="appleSpotlightEyebrow">
+                <span class="applePulseDot"></span>
+                {{ currentAnnouncement.eyebrow }}
+              </span>
+              <h2>{{ currentAnnouncement.title }}</h2>
+              <p v-if="currentAnnouncement.description">{{ currentAnnouncement.description }}</p>
             </div>
-            <button class="panelCloseBtn" @click="toggleCategory(openCategory)" aria-label="Bölümü kapat">
-              <span>Kapat</span>
-              <b>✕</b>
+
+            <div
+              v-if="currentAnnouncement.meetings && currentAnnouncement.meetings.length"
+              class="appleSpotlightDates"
+            >
+              <div
+                v-for="(meeting, mIdx) in currentAnnouncement.meetings"
+                :key="mIdx"
+                class="appleDatePill"
+              >
+                <span class="appleDateLabel">{{ meeting.title }}</span>
+                <strong>{{ meeting.dateRange }}</strong>
+                <small v-if="meeting.monthYear">{{ meeting.monthYear }}</small>
+              </div>
+            </div>
+
+            <div class="appleSpotlightCta">
+              <a
+                v-if="currentAnnouncement.buttonHref"
+                :href="currentAnnouncement.buttonHref"
+                :target="currentAnnouncement.buttonHref.startsWith('http') ? '_blank' : undefined"
+                rel="noreferrer"
+                class="appleSpotlightBtn"
+              >
+                {{ currentAnnouncement.buttonText || 'Bilgi al ↗' }}
+              </a>
+            </div>
+          </div>
+
+          <div v-if="announcementsList.length > 1" class="appleSliderFooter">
+            <div class="appleSliderControls">
+              <button
+                type="button"
+                class="appleSliderArrow"
+                aria-label="Önceki duyuru"
+                @click="prevSlide"
+              >
+                ‹
+              </button>
+              <div class="appleSliderDots" role="tablist" aria-label="Duyurular">
+                <button
+                  v-for="(ann, idx) in announcementsList"
+                  :key="ann.id || idx"
+                  type="button"
+                  :class="['appleSliderDot', { active: currentSlideIdx === idx }]"
+                  :aria-label="`${idx + 1}. duyuru`"
+                  :aria-selected="currentSlideIdx === idx"
+                  @click="goToSlide(idx)"
+                ></button>
+              </div>
+              <button
+                type="button"
+                class="appleSliderArrow"
+                aria-label="Sonraki duyuru"
+                @click="nextSlide"
+              >
+                ›
+              </button>
+            </div>
+            <span class="appleSliderCounter">
+              {{ currentSlideIdx + 1 }} / {{ announcementsList.length }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Müfredat Page Header -->
+        <div class="appleSectionHeader">
+          <div>
+            <h1>Müfredat</h1>
+            <p>Sohbet grubunuza göre kategori seçin ve PDF dosyalarına tek tıkla ulaşın.</p>
+          </div>
+          <button
+            v-if="!showAnnouncementBanner && announcementsList.length > 0"
+            type="button"
+            class="appleRestoreBannerBtn"
+            @click="showAnnouncementBanner = true"
+          >
+            📢 Duyuruları göster
+          </button>
+        </div>
+
+        <!-- Control Bar: Apple Segmented Control + Spotlight Search -->
+        <div class="appleControlBar">
+          <div class="appleSegmented" role="tablist" aria-label="Sohbet kategorileri">
+            <button
+              v-for="step in curriculumSteps"
+              :key="step"
+              type="button"
+              role="tab"
+              :aria-selected="openStep === step && !topicSearchQuery.trim()"
+              :class="['appleSegmentBtn', { active: openStep === step }]"
+              @click="selectStep(step)"
+            >
+              <span :class="['appleGroupDot', getStepDotClass(step)]"></span>
+              <span class="appleSegmentLabel">
+                {{ step === 'ÖZEL GÜNLER' ? 'Özel Günler' : `${step} Kategorisi` }}
+              </span>
+              <span class="appleSegmentCount">{{ getStepCount(step) }}</span>
             </button>
           </div>
 
-          <div class="insidePanel">
-            <!-- 01 MÜFREDAT PANEL -->
-            <template v-if="openCategory === 'curriculum'">
-              <p class="stepLabel">1. Basamak · Kategori seçin</p>
-              <div class="stepButtons">
-                <button
-                  v-for="step in curriculumSteps"
-                  :key="step"
-                  :class="[
-                    step === 'ÖZEL GÜNLER' ? 'stepSpecial' : `step${step}`,
-                    { active: openStep === step }
-                  ]"
-                  @click="selectStep(step)"
-                >
-                  <b>{{ step === 'ÖZEL GÜNLER' ? '✦' : step }}</b>
-                  <span>{{ step === 'ÖZEL GÜNLER' ? 'Özel Günler' : `${step} Kategorisi` }}</span>
-                  <i>→</i>
-                </button>
+          <div class="appleSearchBox">
+            <svg class="appleSearchIcon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+              <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <input
+              v-model="topicSearchQuery"
+              type="text"
+              placeholder="Tüm konularda ara (örn: İhlas, 23, Namaz)..."
+              aria-label="Tüm müfredat konularında ara"
+            />
+            <button
+              v-if="topicSearchQuery"
+              type="button"
+              class="appleSearchClear"
+              aria-label="Aramayı temizle"
+              @click="topicSearchQuery = ''"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Global Search Status Banner -->
+        <div v-if="topicSearchQuery.trim()" class="appleSearchStatus">
+          <span>
+            <strong>{{ displayedTopics.length }}</strong> sonuç bulundu (tüm kategorilerde arandı)
+          </span>
+          <button type="button" @click="topicSearchQuery = ''">Aramayı temizle</button>
+        </div>
+
+        <!-- 2-Column Topic Cards Grid with Direct 1-Click PDFs -->
+        <div v-if="displayedTopics.length" class="appleTopicGrid">
+          <article
+            v-for="item in displayedTopics"
+            :key="`${item.step}-${item.topic.no}-${item.topic.title}`"
+            class="appleTopicCard"
+          >
+            <div class="appleTopicTop">
+              <div class="appleTopicBadges">
+                <span :class="['appleTopicNo', getStepDotClass(item.step)]">
+                  {{ item.topic.no }}
+                </span>
+                <span v-if="topicSearchQuery.trim()" class="appleTopicStepTag">
+                  {{ item.step === 'ÖZEL GÜNLER' ? 'Özel' : `${item.step} Kat.` }}
+                </span>
               </div>
+              <h3>{{ item.topic.title }}</h3>
+            </div>
 
-              <!-- 2. Basamak Topic Folders -->
-              <div v-if="openStep" class="fileShelf curriculumShelf">
-                <div class="curriculumShelfHeader">
-                  <div>
-                    <span>2. Basamak</span>
-                    <h4>
-                      {{ openStep === 'ÖZEL GÜNLER' ? 'Özel Günler Dosyaları' : `${openStep} Kategorisi Dosyaları` }}
-                    </h4>
-                    <p>
-                      {{ currentTopics.length ? 'PDF dosyalarını görmek için konu başlığına tıklayın.' : 'Bu alana ilgili müfredat dosyaları yüklenecek.' }}
-                    </p>
-                  </div>
-
-                  <!-- Live Search Bar -->
-                  <div v-if="currentTopics.length" class="topicSearchContainer">
-                    <div class="topicSearchInputWrapper">
-                      <span class="topicSearchIcon">🔍</span>
-                      <input
-                        v-model="topicSearchQuery"
-                        type="text"
-                        placeholder="Konularda ara (örn: İhlas, 23, Namaz)..."
-                        class="topicSearchInput"
-                      />
-                      <button
-                        v-if="topicSearchQuery"
-                        class="topicSearchClearBtn"
-                        @click="topicSearchQuery = ''"
-                        title="Aramayı Temizle"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                    <span v-if="topicSearchQuery" class="topicSearchBadge">
-                      {{ filteredTopics.length }} / {{ currentTopics.length }} konu
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  v-if="filteredTopics.length"
-                  :class="['topicFolders', openStep === 'ÖZEL GÜNLER' ? 'topicSpecial' : `topic${openStep}`]"
-                >
-                  <div
-                    v-for="topic in filteredTopics"
-                    :key="topic.no"
-                    :class="['topicFolder', { topicOpen: openTopic === topic.no }]"
+            <div v-if="item.topic.files && item.topic.files.length" class="applePdfList">
+              <div
+                v-for="file in item.topic.files"
+                :key="file.href"
+                class="applePdfRow"
+                role="button"
+                tabindex="0"
+                @click="openPdf(file)"
+                @keydown.enter.prevent="openPdf(file)"
+              >
+                <span class="applePdfBadge">PDF</span>
+                <span class="applePdfTitle">{{ file.title }}</span>
+                <div class="applePdfActions" @click.stop>
+                  <button
+                    type="button"
+                    class="appleIconBtn"
+                    title="Önizle"
+                    aria-label="Önizle"
+                    @click="openPdf(file)"
                   >
-                    <button
-                      class="folderHead"
-                      :aria-expanded="openTopic === topic.no"
-                      @click="toggleTopic(topic.no)"
-                    >
-                      <b>{{ topic.no }}</b>
-                      <div>
-                        <span>KONU DOSYASI</span>
-                        <h5>{{ topic.title }}</h5>
-                      </div>
-                      <i>{{ openTopic === topic.no ? '−' : '+' }}</i>
-                    </button>
-
-                    <div v-if="openTopic === topic.no">
-                      <div v-if="topic.files && topic.files.length" class="pdfList">
-                        <div
-                          v-for="file in topic.files"
-                          :key="file.href"
-                          class="pdfListItem"
-                          @click="openPdf(file)"
-                        >
-                          <span class="pdfBadge">PDF</span>
-                          <b>{{ file.title }}</b>
-                          <div class="pdfItemActions" @click.stop>
-                            <v-btn
-                              icon="mdi-eye-outline"
-                              variant="text"
-                              size="x-small"
-                              color="primary"
-                              title="Önizle"
-                              @click.stop="openPdf(file)"
-                            ></v-btn>
-                            <v-btn
-                              icon="mdi-download"
-                              variant="text"
-                              size="x-small"
-                              color="grey-darken-1"
-                              :href="getDownloadHref(file.href)"
-                              target="_blank"
-                              title="İndir"
-                              @click.stop
-                            ></v-btn>
-                          </div>
-                        </div>
-                      </div>
-                      <div v-else class="filePlaceholder">
-                        <b>＋</b>
-                        <span>Dosyalar eklenecek</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-else-if="topicSearchQuery" class="topicSearchNoResults">
-                  <b>🔍</b>
-                  <p>„{{ topicSearchQuery }}“ aramasıyla eşleşen konu bulunamadı.</p>
-                  <button class="resetSearchBtn" @click="topicSearchQuery = ''">Tüm Konuları Göster</button>
-                </div>
-
-                <div v-else class="filePlaceholder">
-                  <b>＋</b>
-                  <span>Dosya eklenecek</span>
-                </div>
-              </div>
-            </template>
-
-            <!-- 02 KÜTÜPHANE / READING PLAN PANEL -->
-            <template v-else-if="openCategory === 'books'">
-              <div class="libraryPanel">
-                <button
-                  class="readingPlanHead"
-                  :aria-expanded="openReadingPlan"
-                  @click="openReadingPlan = !openReadingPlan"
-                >
-                  <div>
-                    <span>2026–27</span>
-                    <h4>Okuma Planı</h4>
-                    <p>Kitap kapaklarını ve bağlantılarını görüntüleyin.</p>
-                  </div>
-                  <b>{{ openReadingPlan ? '−' : '+' }}</b>
-                </button>
-
-                <div v-if="openReadingPlan" class="bookGrid">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
                   <a
-                    v-for="book in booksList"
-                    :key="book.title"
-                    :href="book.href"
+                    :href="getDownloadHref(file.href)"
                     target="_blank"
                     rel="noreferrer"
-                    class="bookCard"
+                    class="appleIconBtn"
+                    title="İndir"
+                    aria-label="İndir"
                   >
-                    <div class="bookCover">
-                      <img :src="book.cover" :alt="`${book.title} kitap kapağı`" />
-                      <span>Kitabı incele ↗</span>
-                    </div>
-                    <div class="bookInfo">
-                      <b>{{ book.title }}</b>
-                      <p>{{ book.author }}</p>
-                    </div>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
                   </a>
                 </div>
               </div>
-            </template>
+            </div>
 
-            <!-- 03 AKTİVİTELER / PLATFORMLAR PANEL -->
-            <template v-else-if="openCategory === 'activities'">
-              <div class="activityPlatforms">
-                <div class="platformIntro">
-                  <span>{{ platformsList.length }} ALT PLATFORM</span>
-                  <h4>Gençlerin gelişim ve paylaşım alanları</h4>
-                  <p>Platform başlığına tıklayarak ilgili alanı açabilirsiniz.</p>
+            <div v-else class="appleTopicEmpty">
+              Dosyalar yakında eklenecek
+            </div>
+          </article>
+        </div>
+
+        <div v-else class="appleEmptyState">
+          <div class="appleEmptyIcon">🔍</div>
+          <h3>Sonuç bulunamadı</h3>
+          <p v-if="topicSearchQuery.trim()">
+            „{{ topicSearchQuery }}“ aramasıyla eşleşen bir konu veya dosya yok.
+          </p>
+          <p v-else>Bu kategoride henüz konu bulunmuyor.</p>
+          <button
+            v-if="topicSearchQuery.trim()"
+            type="button"
+            class="applePrimaryPillBtn"
+            @click="topicSearchQuery = ''"
+          >
+            Tüm konuları göster
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: KÜTÜPHANE (Apple Books Style) -->
+      <section v-else-if="activeTab === 'books'" class="appleSection" aria-label="Kütüphane">
+        <div class="appleSectionHeader appleHeaderWithSearch">
+          <div>
+            <span class="appleEyebrowText">2026–27 OKUMA PLANI</span>
+            <h1>Kütüphane</h1>
+            <p>Tavsiye edilen kitapları inceleyin ve doğrudan detay sayfasına gidin.</p>
+          </div>
+
+          <div class="appleSearchBox">
+            <svg class="appleSearchIcon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+              <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+            <input
+              v-model="bookSearchQuery"
+              type="text"
+              placeholder="Kitap veya yazar ara..."
+              aria-label="Kitap veya yazar ara"
+            />
+            <button
+              v-if="bookSearchQuery"
+              type="button"
+              class="appleSearchClear"
+              aria-label="Aramayı temizle"
+              @click="bookSearchQuery = ''"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div v-if="filteredBooks.length" class="appleBookGrid">
+          <a
+            v-for="book in filteredBooks"
+            :key="`${book.title}-${book.href}`"
+            :href="book.href || '#'"
+            target="_blank"
+            rel="noreferrer"
+            class="appleBookCard"
+          >
+            <div class="appleBookCoverFrame">
+              <img :src="book.cover || '/og.png'" :alt="`${book.title} kitap kapağı`" loading="lazy" />
+              <span class="appleBookOpenBadge">İncele ↗</span>
+            </div>
+            <div class="appleBookMeta">
+              <h3>{{ book.title }}</h3>
+              <p v-if="book.author">{{ book.author }}</p>
+            </div>
+          </a>
+        </div>
+
+        <div v-else class="appleEmptyState">
+          <div class="appleEmptyIcon">📚</div>
+          <h3>Kitap bulunamadı</h3>
+          <p>Aramanızla eşleşen bir kitap bulunamadı.</p>
+          <button
+            v-if="bookSearchQuery"
+            type="button"
+            class="applePrimaryPillBtn"
+            @click="bookSearchQuery = ''"
+          >
+            Tüm kitapları göster
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 3: AKTİVİTELER (Apple Sessions Style) -->
+      <section v-else-if="activeTab === 'activities'" class="appleSection" aria-label="Aktiviteler">
+        <div class="appleSectionHeader">
+          <div>
+            <span class="appleEyebrowText">{{ platformsList.length }} ALT PLATFORM</span>
+            <h1>Aktiviteler ve Ünite Çalışmaları</h1>
+            <p>Grup çalışmaları, atölyeler ve gençlik platformları hakkında güncel bilgiler.</p>
+          </div>
+        </div>
+
+        <div class="appleActivityGrid">
+          <button
+            v-for="(platform, index) in platformsList"
+            :key="platform"
+            type="button"
+            class="appleActivityCard"
+            @click="openPlatformDetail(platform)"
+          >
+            <div class="appleActivityTop">
+              <span class="appleActivityNum">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span
+                :class="['appleActivityStatus', { ready: !!platformDetails[platform] }]"
+              >
+                {{ platformDetails[platform] ? 'Aktif' : 'Yakında' }}
+              </span>
+            </div>
+
+            <div v-if="platformDetails[platform]?.bannerImage" class="appleActivityThumb">
+              <img
+                :src="platformDetails[platform].bannerImage"
+                :alt="platformDetails[platform].bannerAlt || platform"
+              />
+            </div>
+
+            <h3>{{ platform }}</h3>
+            <p v-if="platformDetails[platform]?.description">
+              {{ platformDetails[platform].description }}
+            </p>
+            <p v-else>
+              {{
+                platformDetails[platform]
+                  ? 'Afiş ve başvuru detaylarını görüntülemek için tıklayın.'
+                  : 'Bu platforma ait etkinlikler ve çalışmalar hazırlanıyor.'
+              }}
+            </p>
+
+            <div class="appleActivityFooter">
+              <span>{{ platformDetails[platform] ? 'Detayları görüntüle' : 'Bilgi hazırlanıyor' }}</span>
+              <span class="appleActivityArrow">{{ platformDetails[platform] ? '→' : '·' }}</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 4: GEZİ REHBERİ (Apple Maps Guides Style) -->
+      <section v-else-if="activeTab === 'routes'" class="appleSection" aria-label="Gezi Rehberi">
+        <!-- Overview Grid -->
+        <template v-if="!selectedTrip">
+          <div class="appleSectionHeader">
+            <div>
+              <span class="appleEyebrowText">{{ cityTrips.length }} ŞEHİR REHBERİ</span>
+              <h1>Gezi Rehberi</h1>
+              <p>Kültür, tarih, yemek ve namaz duraklarıyla gençlik gezileri için hazır rotalar.</p>
+            </div>
+          </div>
+
+          <div v-if="cityTrips.length" class="appleTripGrid">
+            <button
+              v-for="trip in cityTrips"
+              :key="trip.id"
+              type="button"
+              class="appleTripCard"
+              @click="openTripGuide(trip)"
+            >
+              <img :src="trip.coverImage || '/og.png'" :alt="trip.coverAlt || trip.name" />
+              <div class="appleTripGradient"></div>
+              <div class="appleTripOverlay">
+                <div class="appleTripTopRow">
+                  <span class="appleTripCountry">{{ trip.country || 'GEZİ REHBERİ' }}</span>
+                  <span class="appleTripCountBadge">{{ trip.stops.length }} durak</span>
                 </div>
-                <div class="platformList">
-                  <div
-                    v-for="(platform, index) in platformsList"
-                    :key="platform"
-                    :class="['platformItem', { platformOpen: openActivityPlatform === platform }]"
-                  >
-                    <button
-                      :aria-expanded="openActivityPlatform === platform"
-                      @click="toggleActivityPlatform(platform)"
-                    >
-                      <b>{{ String(index + 1).padStart(2, '0') }}</b>
-                      <span>{{ platform }}</span>
-                      <i>{{ openActivityPlatform === platform ? '−' : '+' }}</i>
-                    </button>
-
-                    <div v-if="openActivityPlatform === platform" class="platformContent">
-                      <template v-if="platformDetails[platform]">
-                        <a
-                          class="familySeminarCard"
-                          :href="platformDetails[platform].linkHref || '#'"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <img
-                            v-if="platformDetails[platform].bannerImage"
-                            :src="platformDetails[platform].bannerImage"
-                            :alt="platformDetails[platform].bannerAlt || platform"
-                          />
-                          <span>{{ platformDetails[platform].linkText || 'Bilgileri görüntüle ↗' }}</span>
-                        </a>
-                      </template>
-
-                      <template v-else>
-                        <p>Bu platforma ait çalışmalar, etkinlikler ve dosyalar burada yayınlanacak.</p>
-                        <span>İçerikler hazırlanıyor</span>
-                      </template>
-                    </div>
+                <div class="appleTripBottomRow">
+                  <div>
+                    <h2>{{ trip.name }}</h2>
+                    <p>{{ trip.subtitle }}</p>
                   </div>
+                  <span class="appleTripGoBtn">Rehberi aç →</span>
                 </div>
               </div>
-            </template>
+            </button>
+          </div>
 
-            <!-- 04 GEZİ GÜZERGAHLARI PANEL -->
-            <template v-else-if="openCategory === 'routes'">
-              <div class="citiesPanel">
-                <template v-for="trip in cityTrips" :key="trip.id">
-                  <button
-                    class="cityCoverCard"
-                    :aria-expanded="openCity === trip.id"
-                    @click="toggleCity(trip.id)"
-                  >
-                    <img
-                      :src="trip.coverImage || '/og.png'"
-                      :alt="trip.coverAlt || trip.name"
-                    />
-                    <span class="cityShade"></span>
-                    <div>
-                      <span>{{ trip.country || 'GEZİ REHBERİ' }}</span>
-                      <h4>{{ trip.name }}</h4>
-                      <p>{{ trip.subtitle }}</p>
-                    </div>
-                    <b>{{ openCity === trip.id ? 'Rehberi kapat −' : 'Güzergâhı aç →' }}</b>
-                  </button>
+          <div v-else class="appleEmptyState">
+            <div class="appleEmptyIcon">🗺️</div>
+            <h3>Henüz gezi eklenmemiş</h3>
+            <p>Yönetici panelinden yeni şehir rehberleri ekleyebilirsiniz.</p>
+          </div>
+        </template>
 
-                  <div v-if="openCity === trip.id" class="cityGuide">
-                    <div class="cityGuideIntro">
-                      <div>
-                        <span>{{ trip.name.toUpperCase() }} · GEZİ PLANI</span>
-                        <h4>{{ trip.name }}’u adım adım keşfet</h4>
-                        <p>{{ trip.description || trip.subtitle }}</p>
-                      </div>
-                      <div class="cityGuideLinks">
-                        <a
-                          :href="trip.mapsQueryUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trip.name)}`"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {{ trip.name }} haritası ↗
-                        </a>
-                        <a
-                          v-if="trip.instagramUrl"
-                          :href="trip.instagramUrl"
-                          target="_blank"
-                          rel="noreferrer"
-                          class="cityInstagramLink"
-                        >
-                          📸 Instagram ↗
-                        </a>
-                      </div>
-                    </div>
+        <!-- Detail View -->
+        <template v-else>
+          <button type="button" class="appleBackBtn" @click="selectedTripId = null">
+            ← Tüm Geziler
+          </button>
 
-                    <!-- 01 Places -->
-                    <section v-if="trip.stops.length" class="guideBlock routeBlock">
-                      <div class="guideNumber">01</div>
-                      <div>
-                        <button
-                          class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === `${trip.id}-places`"
-                          @click="toggleGuideSection(`${trip.id}-places`)"
-                        >
-                          <span>Gezilecek yerler</span>
-                          <b>{{ openGuideSection === `${trip.id}-places` ? '−' : '+' }}</b>
-                        </button>
-                        <p v-if="openGuideSection === `${trip.id}-places`" class="guideHint">
-                          {{ trip.placesIntro || 'Her durağa dokunarak Google Haritalar’da açabilirsiniz.' }}
-                        </p>
-                        <div v-if="openGuideSection === `${trip.id}-places`" class="routeTimeline">
-                          <a
-                            v-for="(stop, index) in trip.stops"
-                            :key="`${trip.id}-stop-${index}`"
-                            :href="getStopMapHref(stop, trip.name)"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span>{{ String(index + 1).padStart(2, '0') }}</span>
-                            <div>
-                              <b>{{ stop.name }}</b>
-                              <small v-if="stop.note">{{ stop.note }}</small>
-                            </div>
-                            <i>↗</i>
-                          </a>
-                        </div>
-                      </div>
-                    </section>
-
-                    <!-- 02 & 03 Columns -->
-                    <div v-if="trip.food.length || trip.prayerPlaces.length" class="guideColumns">
-                      <section v-if="trip.food.length" class="guideBlock">
-                        <div class="guideNumber">02</div>
-                        <div>
-                          <button
-                            class="guideSectionToggle"
-                            :aria-expanded="openGuideSection === `${trip.id}-food`"
-                            @click="toggleGuideSection(`${trip.id}-food`)"
-                          >
-                            <span>Yemek yerleri</span>
-                            <b>{{ openGuideSection === `${trip.id}-food` ? '−' : '+' }}</b>
-                          </button>
-                          <div v-if="openGuideSection === `${trip.id}-food`" class="guideLinkList">
-                            <a
-                              v-for="place in trip.food"
-                              :key="place"
-                              :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} ${trip.name}`)}`"
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              <span>{{ place }}</span>
-                              <i>↗</i>
-                            </a>
-                          </div>
-                        </div>
-                      </section>
-
-                      <section v-if="trip.prayerPlaces.length" class="guideBlock">
-                        <div class="guideNumber">03</div>
-                        <div>
-                          <button
-                            class="guideSectionToggle"
-                            :aria-expanded="openGuideSection === `${trip.id}-prayer`"
-                            @click="toggleGuideSection(`${trip.id}-prayer`)"
-                          >
-                            <span>Namaz kılma imkânları</span>
-                            <b>{{ openGuideSection === `${trip.id}-prayer` ? '−' : '+' }}</b>
-                          </button>
-                          <div v-if="openGuideSection === `${trip.id}-prayer`" class="guideLinkList">
-                            <a
-                              v-for="(place, pIdx) in trip.prayerPlaces"
-                              :key="`${trip.id}-prayer-${pIdx}`"
-                              :href="getPlaceMapHref(place, trip.name)"
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              <span>{{ getPlaceName(place) }}</span>
-                              <i>↗</i>
-                            </a>
-                          </div>
-                        </div>
-                      </section>
-                    </div>
-
-                    <!-- 04 Institutions -->
-                    <section v-if="trip.institutions.length" class="guideBlock institutionsBlock">
-                      <div class="guideNumber">04</div>
-                      <div>
-                        <button
-                          class="guideSectionToggle"
-                          :aria-expanded="openGuideSection === `${trip.id}-institutions`"
-                          @click="toggleGuideSection(`${trip.id}-institutions`)"
-                        >
-                          <span>Kurumlar</span>
-                          <b>{{ openGuideSection === `${trip.id}-institutions` ? '−' : '+' }}</b>
-                        </button>
-                        <div v-if="openGuideSection === `${trip.id}-institutions`" class="institutionTags">
-                          <span v-for="name in trip.institutions" :key="name">{{ name }}</span>
-                        </div>
-                      </div>
-                    </section>
-                  </div>
-                </template>
+          <div class="appleTripHero">
+            <img :src="selectedTrip.coverImage || '/og.png'" :alt="selectedTrip.coverAlt || selectedTrip.name" />
+            <div class="appleTripHeroOverlay">
+              <div>
+                <span class="appleTripCountry">{{ selectedTrip.country || 'GEZİ PLANI' }}</span>
+                <h1>{{ selectedTrip.name }}</h1>
+                <p>{{ selectedTrip.description || selectedTrip.subtitle }}</p>
               </div>
-            </template>
+              <div class="appleTripHeroActions">
+                <a
+                  :href="selectedTrip.mapsQueryUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedTrip.name)}`"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="appleHeroMapBtn"
+                >
+                  🗺️ Haritada Aç ↗
+                </a>
+                <a
+                  v-if="selectedTrip.instagramUrl"
+                  :href="selectedTrip.instagramUrl"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="appleHeroIgBtn"
+                >
+                  📸 Instagram ↗
+                </a>
+              </div>
+            </div>
+          </div>
 
-            <!-- 05 DUYURULAR PANEL -->
-            <template v-else-if="openCategory === 'news'">
-              <div class="fileShelf simpleShelf">
+          <!-- Sub-Tabs Segmented Control -->
+          <div v-if="tripSubTabs.length" class="appleTripSubBar">
+            <div class="appleSegmented">
+              <button
+                v-for="sub in tripSubTabs"
+                :key="sub.id"
+                type="button"
+                :class="['appleSegmentBtn', { active: activeTripSubTab === sub.id }]"
+                @click="activeTripSubTab = sub.id"
+              >
+                <span>{{ sub.label }}</span>
+                <span class="appleSegmentCount">{{ sub.count }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 1: Stops -->
+          <div v-if="activeTripSubTab === 'stops'" class="appleTripContent">
+            <p class="appleTripHint">
+              {{ selectedTrip.placesIntro || 'Her durağa dokunarak Google Haritalar’da açabilirsiniz.' }}
+            </p>
+            <div class="appleRouteList">
+              <a
+                v-for="(stop, idx) in selectedTrip.stops"
+                :key="`${selectedTrip.id}-stop-${idx}`"
+                :href="getStopMapHref(stop, selectedTrip.name)"
+                target="_blank"
+                rel="noreferrer"
+                class="appleRouteItem"
+              >
+                <span class="appleRouteIndex">{{ String(idx + 1).padStart(2, '0') }}</span>
+                <div class="appleRouteText">
+                  <strong>{{ stop.name }}</strong>
+                  <small v-if="stop.note">{{ stop.note }}</small>
+                </div>
+                <span class="appleRouteExternal">Harita ↗</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 2: Food -->
+          <div v-else-if="activeTripSubTab === 'food'" class="appleTripContent">
+            <div class="applePlaceGrid">
+              <a
+                v-for="place in selectedTrip.food"
+                :key="place"
+                :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place} ${selectedTrip.name}`)}`"
+                target="_blank"
+                rel="noreferrer"
+                class="applePlaceCard"
+              >
+                <span>🍽️</span>
                 <div>
-                  <span>İçerik alanı</span>
-                  <h4>Duyurular</h4>
-                  <p>Yeni dönem buluşmaları ve güncel duyurular aşağıda listelenmektedir.</p>
+                  <strong>{{ place }}</strong>
+                  <small>Google Haritalar’da aç ↗</small>
                 </div>
-                <div class="filePlaceholder">
-                  <b>✦</b>
-                  <span>Tüm güncel duyurular ana sayfada aktiftir</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 3: Prayer -->
+          <div v-else-if="activeTripSubTab === 'prayer'" class="appleTripContent">
+            <div class="applePlaceGrid">
+              <a
+                v-for="(place, pIdx) in selectedTrip.prayerPlaces"
+                :key="`${selectedTrip.id}-prayer-${pIdx}`"
+                :href="getPlaceMapHref(place, selectedTrip.name)"
+                target="_blank"
+                rel="noreferrer"
+                class="applePlaceCard"
+              >
+                <span>🕌</span>
+                <div>
+                  <strong>{{ getPlaceName(place) }}</strong>
+                  <small>Google Haritalar’da aç ↗</small>
                 </div>
-              </div>
-            </template>
+              </a>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 4: Institutions -->
+          <div v-else-if="activeTripSubTab === 'institutions'" class="appleTripContent">
+            <div class="appleInstitutionsWrap">
+              <span
+                v-for="name in selectedTrip.institutions"
+                :key="name"
+                class="appleInstitutionPill"
+              >
+                🏛️ {{ name }}
+              </span>
+            </div>
+          </div>
+        </template>
+      </section>
+
+      <!-- TAB 5: İLETİŞİM & HAKKIMIZDA -->
+      <section v-else-if="activeTab === 'contact'" class="appleSection" aria-label="İletişim">
+        <div class="appleContactLayout">
+          <div class="appleContactInfo">
+            <span class="appleEyebrowText">İLETİŞİM</span>
+            <h1>Sorular ve Teklifler</h1>
+            <p class="appleContactLead">
+              Görüşlerinizi, sorularınızı ve proje tekliflerinizi bizimle paylaşabilirsiniz.
+              Mesajınız doğrudan Young Professionals yöneticisine gönderilir.
+            </p>
+
+            <a href="mailto:info@young-professionals.eu" class="appleEmailPill">
+              ✉️ info@young-professionals.eu ↗
+            </a>
+
+            <div class="appleLegalCard">
+              <h3>Hakkımızda ve içerik kullanımı</h3>
+              <p>
+                Young Professionals, gençlerin eğitimine ve gelişimine katkı sunmayı amaçlayan,
+                ticari olmayan bir bilgi ve paylaşım platformudur. Sitedeki içerikler genel bilgilendirme
+                amacı taşır; hukuki veya profesyonel danışmanlık yerine geçmez.
+              </p>
+              <p>
+                Özgün metinlerin, tasarımların ve dosyaların izinsiz çoğaltılması, değiştirilmesi,
+                yayımlanması veya ticari amaçla kullanılması yasaktır. Kaynak gösterilen içeriklerin hakları
+                ilgili hak sahiplerine aittir. Haricî bağlantıların içeriğinden ilgili site sağlayıcıları sorumludur.
+              </p>
+              <p>
+                Hak ihlali, düzeltme veya kaldırma talepleri için:
+                <a href="mailto:info@young-professionals.eu">info@young-professionals.eu</a>
+              </p>
+            </div>
+          </div>
+
+          <form
+            class="appleContactForm"
+            action="mailto:info@young-professionals.eu"
+            method="post"
+            enctype="text/plain"
+            @submit.prevent="submitContactForm"
+          >
+            <h3>Mesaj Gönderin</h3>
+            <label>
+              Adınız ve soyadınız
+              <input v-model="contactForm.name" name="Ad Soyad" type="text" required placeholder="Adınızı yazın" />
+            </label>
+            <label>
+              E-posta adresiniz
+              <input v-model="contactForm.email" name="E-posta" type="email" required placeholder="ornek@email.com" />
+            </label>
+            <label>
+              Mesaj türü
+              <select v-model="contactForm.type" name="Mesaj Türü">
+                <option value="Soru">Soru</option>
+                <option value="Teklif">Teklif</option>
+                <option value="Görüş ve öneri">Görüş ve öneri</option>
+              </select>
+            </label>
+            <label>
+              Mesajınız
+              <textarea v-model="contactForm.message" name="Mesaj" required :rows="5" placeholder="Mesajınızı buraya yazın..."></textarea>
+            </label>
+            <button type="submit" class="appleSubmitBtn">
+              Yöneticiye gönder ↗
+            </button>
+            <small>
+              Gönder düğmesi cihazınızdaki e-posta uygulamasını açar.
+            </small>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <!-- 3. Minimal Apple Footer -->
+    <footer class="appleFooter">
+      <div class="appleFooterInner">
+        <div class="appleFooterBrand">
+          <img src="/young-professionals-logo.png" alt="Young Professionals" />
+          <div>
+            <strong>Young Professionals EU</strong>
+            <span>Gençler için, gençlerle birlikte.</span>
           </div>
         </div>
-      </transition>
-    </section>
-
-    <!-- 3. Announcement Banner (Dynamic from CMS) -->
-    <section class="announcement" id="duyurular">
-      <div class="announcementContent">
-        <p class="eyebrow">
-          <span></span> {{ announcementData.eyebrow }}
-        </p>
-        <h2>{{ announcementData.title }}</h2>
-        <p>{{ announcementData.description }}</p>
-      </div>
-      <div class="datesContainer" v-if="announcementData.meetings && announcementData.meetings.length">
-        <div
-          v-for="(meeting, mIdx) in announcementData.meetings"
-          :key="mIdx"
-          class="meetingDateCard"
-        >
-          <div class="meetingBadge">{{ meeting.title }}</div>
-          <div class="meetingDateBody">
-            <b class="meetingRange">{{ meeting.dateRange }}</b>
-            <span v-if="meeting.monthYear" class="meetingMonth">{{ meeting.monthYear }}</span>
-          </div>
+        <div class="appleFooterMeta">
+          <button type="button" class="appleFooterLink" @click="setActiveTab('contact')">
+            İletişim & Hakkımızda
+          </button>
+          <span>© 2026 · v{{ appVersion }}</span>
         </div>
       </div>
-      <a :href="announcementData.buttonHref" class="announcementBtn">
-        {{ announcementData.buttonText }}
-      </a>
-    </section>
-
-    <!-- 4. Contact Form Section -->
-    <section class="contactSection" id="sorular">
-      <div class="contactIntro">
-        <p class="eyebrow">
-          <span></span> İletişim
-        </p>
-        <h2>
-          Sorular ve<br />
-          <em>Teklifler</em>
-        </h2>
-        <p>
-          Görüşlerinizi, sorularınızı ve proje tekliflerinizi bizimle paylaşabilirsiniz.
-          Mesajınız doğrudan Young Professionals yöneticisine gönderilir.
-        </p>
-        <a href="mailto:info@young-professionals.eu">info@young-professionals.eu</a>
-      </div>
-      <form
-        class="contactForm"
-        action="mailto:info@young-professionals.eu"
-        method="post"
-        enctype="text/plain"
-        @submit.prevent="submitContactForm"
-      >
-        <label>
-          Adınız ve soyadınız
-          <input v-model="contactForm.name" name="Ad Soyad" type="text" required placeholder="Adınızı yazın" />
-        </label>
-        <label>
-          E-posta adresiniz
-          <input v-model="contactForm.email" name="E-posta" type="email" required placeholder="ornek@email.com" />
-        </label>
-        <label>
-          Mesaj türü
-          <select v-model="contactForm.type" name="Mesaj Türü">
-            <option value="Soru">Soru</option>
-            <option value="Teklif">Teklif</option>
-            <option value="Görüş ve öneri">Görüş ve öneri</option>
-          </select>
-        </label>
-        <label>
-          Mesajınız
-          <textarea v-model="contactForm.message" name="Mesaj" required :rows="6" placeholder="Mesajınızı buraya yazın..."></textarea>
-        </label>
-        <button type="submit">
-          Yöneticiye gönder <span>↗</span>
-        </button>
-        <small>
-          Gönder düğmesi cihazınızdaki e-posta uygulamasını açar. Mesajınız doğrudan yönetici adresine gider.
-        </small>
-      </form>
-    </section>
-
-    <!-- 5. Manifesto Section -->
-    <section class="manifesto" id="hakkimizda">
-      <p>YOUNG PROFESSIONALS</p>
-      <h2>
-        İnanmış Bir Gençlik,<br />
-        <em>Ümit Dolu Bir Gelecek</em>
-      </h2>
-      <div class="legalNotice">
-        <h3>Hakkımızda ve içerik kullanımı</h3>
-        <p>
-          Young Professionals, gençlerin eğitimine ve gelişimine katkı sunmayı amaçlayan,
-          ticari olmayan bir bilgi ve paylaşım platformudur. Sitedeki içerikler genel bilgilendirme
-          amacı taşır; hukuki veya profesyonel danışmanlık yerine geçmez.
-        </p>
-        <p>
-          Özgün metinlerin, tasarımların ve dosyaların izinsiz çoğaltılması, değiştirilmesi,
-          yayımlanması veya ticari amaçla kullanılması yasaktır. Kaynak gösterilen içeriklerin hakları
-          ilgili hak sahiplerine aittir. Haricî bağlantıların içeriğinden ilgili site sağlayıcıları sorumludur.
-        </p>
-        <p>
-          Hak ihlali, düzeltme veya kaldırma talepleri için:
-          <a href="mailto:info@young-professionals.eu">info@young-professionals.eu</a>
-        </p>
-      </div>
-    </section>
-
-    <!-- 6. Footer -->
-    <footer>
-      <a class="brand brandLogo footerLogo" href="#top" aria-label="Young Professionals ana sayfa">
-        <img src="/young-professionals-logo.png" alt="Young Professionals" />
-      </a>
-      <p>Gençler için, gençlerle birlikte.</p>
-      <span>© 2026 · v{{ appVersion }}</span>
     </footer>
+
+    <!-- Activity Platform Detail Modal -->
+    <v-dialog v-model="platformModalOpen" max-width="640px">
+      <v-card v-if="activePlatformName" class="appleDialogCard" rounded="xl">
+        <div class="appleDialogHeader">
+          <div>
+            <span class="appleEyebrowText">ALT PLATFORM</span>
+            <h3>{{ activePlatformName }}</h3>
+          </div>
+          <v-btn icon="mdi-close" variant="tonal" size="small" rounded="circle" @click="platformModalOpen = false" />
+        </div>
+
+        <v-card-text class="pa-5">
+          <template v-if="activePlatformDetail">
+            <img
+              v-if="activePlatformDetail.bannerImage"
+              :src="activePlatformDetail.bannerImage"
+              :alt="activePlatformDetail.bannerAlt || activePlatformName"
+              class="appleDialogBanner"
+            />
+            <p v-if="activePlatformDetail.description" class="appleDialogDesc">
+              {{ activePlatformDetail.description }}
+            </p>
+            <a
+              v-if="activePlatformDetail.linkHref"
+              :href="activePlatformDetail.linkHref"
+              target="_blank"
+              rel="noreferrer"
+              class="appleDialogCta"
+            >
+              {{ activePlatformDetail.linkText || 'Bilgileri görüntüle ↗' }}
+            </a>
+          </template>
+          <p v-else class="appleDialogDesc">
+            Bu platforma ait çalışmalar, etkinlikler ve dosyalar yakında burada yayınlanacaktır.
+          </p>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
 
     <!-- Global Persistent Audio Player Bar -->
     <AudioPlayerBar
@@ -593,20 +737,24 @@
       :file="selectedPreviewFile"
       @play-audio="playAudio"
     />
-  </main>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { SohbetFile } from '~/server/api/sohbets/index.get'
-import type { SiteContent } from '~/types'
+import type { SiteContent, CityGuide, CurriculumTopic } from '~/types'
 import { getInitialSiteContent } from '~/data/initial-content'
+import { ensureAnnouncementsList } from '~/data/announcements'
 import { curriculumSteps } from '~/data/curriculum'
 import { sortCurriculumTopics } from '~/utils/r2'
 import { ensureCityTrips, getStopMapHref, getPlaceMapHref, getPlaceName } from '~/utils/cityGuides'
 
+type MainTab = 'curriculum' | 'books' | 'activities' | 'routes' | 'contact'
+type TripSubTab = 'stops' | 'food' | 'prayer' | 'institutions'
+
 const runtimeConfig = useRuntimeConfig()
-const appVersion = computed(() => runtimeConfig.public.appVersion || '2.3.1')
+const appVersion = computed(() => runtimeConfig.public.appVersion || '2.4.0')
 
 useSeoMeta({
   title: 'Young Professionals EU · Gençlik Bilgi ve Tecrübe Paylaşım Platformu',
@@ -628,16 +776,80 @@ const fallbackContent = getInitialSiteContent()
 
 const content = computed<SiteContent>(() => remoteContent.value || fallbackContent)
 
-const categoriesList = computed(() => content.value.categories || fallbackContent.categories)
 const curriculumTopicsData = computed(() => content.value.curriculumTopics || fallbackContent.curriculumTopics)
 const booksList = computed(() => content.value.readingPlanBooks || fallbackContent.readingPlanBooks)
 const platformsList = computed(() => content.value.activityPlatforms || fallbackContent.activityPlatforms)
 const platformDetails = computed(() => content.value.activityPlatformDetails || fallbackContent.activityPlatformDetails)
 const cityGuidesData = computed(() => content.value.cityGuides || fallbackContent.cityGuides)
 const cityTrips = computed(() => ensureCityTrips(cityGuidesData.value))
-const announcementData = computed(() => content.value.announcement || fallbackContent.announcement)
+const announcementsList = computed(() =>
+  ensureAnnouncementsList(content.value.announcement || fallbackContent.announcement, content.value.announcements)
+)
 
-// Scroll State for Dynamic Header
+// Navigation & Hash Sync
+const navTabs: { id: MainTab; label: string; hash: string }[] = [
+  { id: 'curriculum', label: 'Müfredat', hash: '#mufredat' },
+  { id: 'books', label: 'Kütüphane', hash: '#kutuphane' },
+  { id: 'activities', label: 'Aktiviteler', hash: '#aktiviteler' },
+  { id: 'routes', label: 'Gezi Rehberi', hash: '#geziler' },
+  { id: 'contact', label: 'İletişim', hash: '#iletisim' }
+]
+
+const activeTab = ref<MainTab>('curriculum')
+
+function setActiveTab(tab: MainTab) {
+  activeTab.value = tab
+  if (tab !== 'routes') {
+    selectedTripId.value = null
+  }
+  if (import.meta.client) {
+    const targetHash = navTabs.find((t) => t.id === tab)?.hash || '#mufredat'
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, '', targetHash)
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+function syncTabFromHash() {
+  if (!import.meta.client) return
+  const hash = window.location.hash.toLowerCase()
+  if (hash === '#kutuphane' || hash === '#books') activeTab.value = 'books'
+  else if (hash === '#aktiviteler' || hash === '#activities') activeTab.value = 'activities'
+  else if (hash === '#geziler' || hash === '#routes') activeTab.value = 'routes'
+  else if (hash === '#iletisim' || hash === '#sorular' || hash === '#hakkimizda') activeTab.value = 'contact'
+  else if (hash === '#mufredat' || hash === '#kaynaklar') activeTab.value = 'curriculum'
+}
+
+// Duyurular Slider State
+const showAnnouncementBanner = ref(true)
+const currentSlideIdx = ref(0)
+const sliderPaused = ref(false)
+let sliderTimer: ReturnType<typeof setInterval> | null = null
+
+const currentAnnouncement = computed(() => {
+  const list = announcementsList.value
+  if (!list.length) return null
+  return list[currentSlideIdx.value % list.length] || list[0]
+})
+
+function nextSlide() {
+  const len = announcementsList.value.length
+  if (len <= 1) return
+  currentSlideIdx.value = (currentSlideIdx.value + 1) % len
+}
+
+function prevSlide() {
+  const len = announcementsList.value.length
+  if (len <= 1) return
+  currentSlideIdx.value = (currentSlideIdx.value - 1 + len) % len
+}
+
+function goToSlide(idx: number) {
+  currentSlideIdx.value = idx
+}
+
+// Scroll State
 const isScrolled = ref(false)
 let ticking = false
 
@@ -645,11 +857,7 @@ function handleScroll() {
   if (!ticking) {
     window.requestAnimationFrame(() => {
       const top = window.scrollY || document.documentElement.scrollTop || 0
-      if (!isScrolled.value && top > 70) {
-        isScrolled.value = true
-      } else if (isScrolled.value && top < 20) {
-        isScrolled.value = false
-      }
+      isScrolled.value = top > 12
       ticking = false
     })
     ticking = true
@@ -657,105 +865,127 @@ function handleScroll() {
 }
 
 onMounted(() => {
+  syncTabFromHash()
+  window.addEventListener('hashchange', syncTabFromHash)
   window.addEventListener('scroll', handleScroll, { passive: true })
   handleScroll()
+
+  sliderTimer = setInterval(() => {
+    if (!sliderPaused.value && announcementsList.value.length > 1) {
+      nextSlide()
+    }
+  }, 8000)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('hashchange', syncTabFromHash)
   window.removeEventListener('scroll', handleScroll)
+  if (sliderTimer) clearInterval(sliderTimer)
 })
 
-// State for Accordion & Interactivity
-const openCategory = ref<string | null>(null)
-const activeCategoryData = computed(() => categoriesList.value.find(c => c.id === openCategory.value))
-const openStep = ref<string | null>(null)
-const openTopic = ref<string | null>(null)
-const openReadingPlan = ref(true)
-const openCity = ref<string | null>(null)
-const openGuideSection = ref<string | null>('hamburg-places')
-const openActivityPlatform = ref<string | null>('Genç Aile')
+// Tab 1: Curriculum State (Defaults immediately to A so 0 extra clicks needed)
+const openStep = ref<string>('A')
 const topicSearchQuery = ref('')
 
-const currentTopics = computed(() => {
-  if (!openStep.value) return []
-  const list = (curriculumTopicsData.value as any)[openStep.value] || []
-  return sortCurriculumTopics(list)
-})
-
-const filteredTopics = computed(() => {
-  const topics = currentTopics.value
-  const q = topicSearchQuery.value.trim().toLocaleLowerCase('tr-TR')
-  if (!q) return topics
-
-  return topics.filter(t => {
-    const noMatch = (t.no || '').toLocaleLowerCase('tr-TR').includes(q)
-    const titleMatch = (t.title || '').toLocaleLowerCase('tr-TR').includes(q)
-    const fileMatch = t.files && t.files.some(f => (f.title || '').toLocaleLowerCase('tr-TR').includes(q))
-    return noMatch || titleMatch || fileMatch
-  })
-})
-
-const previewModalOpen = ref(false)
-const selectedPreviewFile = ref<SohbetFile | null>(null)
-const activeTrack = ref<SohbetFile | null>(null)
-
-// Contact Form State
-const contactForm = ref({
-  name: '',
-  email: '',
-  type: 'Soru',
-  message: ''
-})
-
-function submitContactForm() {
-  const name = contactForm.value.name.trim()
-  const email = contactForm.value.email.trim()
-  const type = contactForm.value.type || 'Soru'
-  const message = contactForm.value.message.trim()
-
-  const subject = encodeURIComponent(`[Young Professionals] ${type} - ${name}`)
-  const body = encodeURIComponent(
-    `Ad Soyad: ${name}\nE-posta: ${email}\nMesaj Türü: ${type}\n\nMesaj:\n${message}\n`
-  )
-  window.location.href = `mailto:info@young-professionals.eu?subject=${subject}&body=${body}`
+function selectStep(step: string) {
+  openStep.value = step
 }
 
-function toggleCategory(id: string) {
-  if (openCategory.value === id) {
-    openCategory.value = null
-  } else {
-    openCategory.value = id
-    nextTick(() => {
-      const el = document.getElementById('active-category-panel')
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+function getStepDotClass(step: string) {
+  if (step === 'A') return 'dot-a'
+  if (step === 'B') return 'dot-b'
+  if (step === 'C') return 'dot-c'
+  return 'dot-special'
+}
+
+function getStepCount(step: string): number {
+  const list = (curriculumTopicsData.value as Record<string, CurriculumTopic[]>)[step]
+  return Array.isArray(list) ? list.length : 0
+}
+
+const displayedTopics = computed<{ step: string; topic: CurriculumTopic }[]>(() => {
+  const q = topicSearchQuery.value.trim().toLocaleLowerCase('tr-TR')
+
+  if (!q) {
+    const list = (curriculumTopicsData.value as Record<string, CurriculumTopic[]>)[openStep.value] || []
+    return sortCurriculumTopics(list).map((topic) => ({ step: openStep.value, topic }))
+  }
+
+  const results: { step: string; topic: CurriculumTopic }[] = []
+  for (const step of curriculumSteps) {
+    const list = sortCurriculumTopics((curriculumTopicsData.value as Record<string, CurriculumTopic[]>)[step] || [])
+    for (const topic of list) {
+      const noMatch = (topic.no || '').toLocaleLowerCase('tr-TR').includes(q)
+      const titleMatch = (topic.title || '').toLocaleLowerCase('tr-TR').includes(q)
+      const fileMatch = topic.files?.some((f) => (f.title || '').toLocaleLowerCase('tr-TR').includes(q))
+      if (noMatch || titleMatch || fileMatch) {
+        results.push({ step, topic })
       }
-    })
+    }
+  }
+  return results
+})
+
+// Tab 2: Library Search
+const bookSearchQuery = ref('')
+
+const filteredBooks = computed(() => {
+  const q = bookSearchQuery.value.trim().toLocaleLowerCase('tr-TR')
+  if (!q) return booksList.value
+  return booksList.value.filter(
+    (b) =>
+      (b.title || '').toLocaleLowerCase('tr-TR').includes(q) ||
+      (b.author || '').toLocaleLowerCase('tr-TR').includes(q)
+  )
+})
+
+// Tab 3: Activity Platform Modal
+const platformModalOpen = ref(false)
+const activePlatformName = ref<string | null>(null)
+const activePlatformDetail = computed(() =>
+  activePlatformName.value ? platformDetails.value[activePlatformName.value] || null : null
+)
+
+function openPlatformDetail(platform: string) {
+  activePlatformName.value = platform
+  platformModalOpen.value = true
+}
+
+// Tab 4: City Guides State
+const selectedTripId = ref<string | null>(null)
+const activeTripSubTab = ref<TripSubTab>('stops')
+
+const selectedTrip = computed<CityGuide | null>(() => {
+  if (!selectedTripId.value) return null
+  return cityTrips.value.find((t) => t.id === selectedTripId.value) || null
+})
+
+const tripSubTabs = computed(() => {
+  const trip = selectedTrip.value
+  if (!trip) return []
+  const list: { id: TripSubTab; label: string; count: number }[] = []
+  if (trip.stops.length) list.push({ id: 'stops', label: 'Gezilecek Yerler', count: trip.stops.length })
+  if (trip.food.length) list.push({ id: 'food', label: 'Yemek Yerleri', count: trip.food.length })
+  if (trip.prayerPlaces.length) list.push({ id: 'prayer', label: 'Namaz İmkânları', count: trip.prayerPlaces.length })
+  if (trip.institutions.length) list.push({ id: 'institutions', label: 'Kurumlar', count: trip.institutions.length })
+  return list
+})
+
+function openTripGuide(trip: CityGuide) {
+  selectedTripId.value = trip.id
+  if (trip.stops.length) activeTripSubTab.value = 'stops'
+  else if (trip.food.length) activeTripSubTab.value = 'food'
+  else if (trip.prayerPlaces.length) activeTripSubTab.value = 'prayer'
+  else if (trip.institutions.length) activeTripSubTab.value = 'institutions'
+  if (import.meta.client) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 }
 
-function selectStep(step: string) {
-  openStep.value = openStep.value === step ? null : step
-  openTopic.value = null
-  topicSearchQuery.value = ''
-}
-
-function toggleTopic(no: string) {
-  openTopic.value = openTopic.value === no ? null : no
-}
-
-function toggleCity(city: string) {
-  openCity.value = openCity.value === city ? null : city
-  openGuideSection.value = city === 'hamburg' ? 'hamburg-places' : 'frankfurt-places'
-}
-
-function toggleGuideSection(section: string) {
-  openGuideSection.value = openGuideSection.value === section ? null : section
-}
-
-function toggleActivityPlatform(platform: string) {
-  openActivityPlatform.value = openActivityPlatform.value === platform ? null : platform
-}
+// Global PDF & Audio Modals
+const previewModalOpen = ref(false)
+const selectedPreviewFile = ref<SohbetFile | null>(null)
+const activeTrack = ref<SohbetFile | null>(null)
 
 function openPdf(file: any) {
   let fileKey = file.key || ''
@@ -794,5 +1024,26 @@ function getDownloadHref(href: string) {
   if (!href) return '#'
   if (href.includes('download=true')) return href
   return href.includes('?') ? `${href}&download=true` : `${href}?download=true`
+}
+
+// Tab 5: Contact Form
+const contactForm = ref({
+  name: '',
+  email: '',
+  type: 'Soru',
+  message: ''
+})
+
+function submitContactForm() {
+  const name = contactForm.value.name.trim()
+  const email = contactForm.value.email.trim()
+  const type = contactForm.value.type || 'Soru'
+  const message = contactForm.value.message.trim()
+
+  const subject = encodeURIComponent(`[Young Professionals] ${type} - ${name}`)
+  const body = encodeURIComponent(
+    `Ad Soyad: ${name}\nE-posta: ${email}\nMesaj Türü: ${type}\n\nMesaj:\n${message}\n`
+  )
+  window.location.href = `mailto:info@young-professionals.eu?subject=${subject}&body=${body}`
 }
 </script>
