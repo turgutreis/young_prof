@@ -50,64 +50,91 @@
     <main class="appleMain">
       <!-- TAB 1: MÜFREDAT -->
       <section v-if="activeTab === 'curriculum'" class="appleSection" aria-label="Müfredat">
-        <!-- Duyuru Spotlight Slider -->
+        <!-- Duyurular Carousel Slider (Son Duyuru + Genel Duyurular) -->
         <div
-          v-if="showAnnouncementBanner && announcementsList.length > 0 && currentAnnouncement"
-          class="appleSpotlight"
+          v-if="showAnnouncementBanner && activeAnnouncements.length > 0"
+          class="appleCarousel"
           @mouseenter="sliderPaused = true"
           @mouseleave="sliderPaused = false"
           @focusin="sliderPaused = true"
           @focusout="sliderPaused = false"
+          @touchstart.passive="onSliderTouchStart"
+          @touchend.passive="onSliderTouchEnd"
         >
           <button
             type="button"
             class="appleSpotlightClose"
-            aria-label="Duyuruyu gizle"
+            aria-label="Duyuruları gizle"
             title="Gizle"
             @click="showAnnouncementBanner = false"
           >
             ✕
           </button>
 
-          <div class="appleSpotlightBody">
-            <div class="appleSpotlightCopy">
-              <span v-if="currentAnnouncement.eyebrow" class="appleSpotlightEyebrow">
-                <span class="applePulseDot"></span>
-                {{ currentAnnouncement.eyebrow }}
-              </span>
-              <h2>{{ currentAnnouncement.title }}</h2>
-              <p v-if="currentAnnouncement.description">{{ currentAnnouncement.description }}</p>
-            </div>
-
+          <div class="appleCarouselViewport">
             <div
-              v-if="currentAnnouncement.meetings && currentAnnouncement.meetings.length"
-              class="appleSpotlightDates"
+              class="appleCarouselTrack"
+              :style="{ transform: `translateX(-${safeSlideIdx * 100}%)` }"
             >
               <div
-                v-for="(meeting, mIdx) in currentAnnouncement.meetings"
-                :key="mIdx"
-                class="appleDatePill"
+                v-for="(slide, sIdx) in activeAnnouncements"
+                :key="slide.id || sIdx"
+                :class="[
+                  'appleCarouselSlide',
+                  slide.kind === 'general' ? 'kind-general' : 'kind-urgent'
+                ]"
               >
-                <span class="appleDateLabel">{{ meeting.title }}</span>
-                <strong>{{ meeting.dateRange }}</strong>
-                <small v-if="meeting.monthYear">{{ meeting.monthYear }}</small>
-              </div>
-            </div>
+                <div class="appleSpotlightBody">
+                  <div class="appleSpotlightCopy">
+                    <span v-if="slide.eyebrow" class="appleSpotlightEyebrow">
+                      <span
+                        :class="slide.kind === 'general' ? 'appleInfoDot' : 'applePulseDot'"
+                      ></span>
+                      {{ slide.eyebrow }}
+                    </span>
+                    <h2>{{ slide.title }}</h2>
+                    <p v-if="slide.description">{{ slide.description }}</p>
+                  </div>
 
-            <div class="appleSpotlightCta">
-              <a
-                v-if="currentAnnouncement.buttonHref"
-                :href="currentAnnouncement.buttonHref"
-                :target="currentAnnouncement.buttonHref.startsWith('http') ? '_blank' : undefined"
-                rel="noreferrer"
-                class="appleSpotlightBtn"
-              >
-                {{ currentAnnouncement.buttonText || 'Bilgi al ↗' }}
-              </a>
+                  <div
+                    v-if="slide.meetings && slide.meetings.length"
+                    class="appleSpotlightDates"
+                  >
+                    <div
+                      v-for="(meeting, mIdx) in slide.meetings"
+                      :key="mIdx"
+                      class="appleDatePill"
+                    >
+                      <span class="appleDateLabel">{{ meeting.title }}</span>
+                      <strong>{{ meeting.dateRange }}</strong>
+                      <small v-if="meeting.monthYear">{{ meeting.monthYear }}</small>
+                    </div>
+                  </div>
+
+                  <img
+                    v-if="slide.image"
+                    :src="slide.image"
+                    :alt="slide.title"
+                    class="appleSlideThumb"
+                  />
+
+                  <div v-if="slide.buttonHref" class="appleSpotlightCta">
+                    <a
+                      :href="slide.buttonHref"
+                      :target="slide.buttonHref.startsWith('http') ? '_blank' : undefined"
+                      rel="noreferrer"
+                      class="appleSpotlightBtn"
+                      @click="handleAnnouncementCta(slide.buttonHref, $event)"
+                    >
+                      {{ slide.buttonText || 'Bilgi al ↗' }}
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div v-if="announcementsList.length > 1" class="appleSliderFooter">
+          <div v-if="activeAnnouncements.length > 1" class="appleSliderFooter">
             <div class="appleSliderControls">
               <button
                 type="button"
@@ -119,12 +146,12 @@
               </button>
               <div class="appleSliderDots" role="tablist" aria-label="Duyurular">
                 <button
-                  v-for="(ann, idx) in announcementsList"
+                  v-for="(ann, idx) in activeAnnouncements"
                   :key="ann.id || idx"
                   type="button"
-                  :class="['appleSliderDot', { active: currentSlideIdx === idx }]"
+                  :class="['appleSliderDot', { active: safeSlideIdx === idx }]"
                   :aria-label="`${idx + 1}. duyuru`"
-                  :aria-selected="currentSlideIdx === idx"
+                  :aria-selected="safeSlideIdx === idx"
                   @click="goToSlide(idx)"
                 ></button>
               </div>
@@ -138,7 +165,7 @@
               </button>
             </div>
             <span class="appleSliderCounter">
-              {{ currentSlideIdx + 1 }} / {{ announcementsList.length }}
+              {{ safeSlideIdx + 1 }} / {{ activeAnnouncements.length }}
             </span>
           </div>
         </div>
@@ -150,7 +177,7 @@
             <p>Sohbet grubunuza göre kategori seçin ve PDF dosyalarına tek tıkla ulaşın.</p>
           </div>
           <button
-            v-if="!showAnnouncementBanner && announcementsList.length > 0"
+            v-if="!showAnnouncementBanner && activeAnnouncements.length > 0"
             type="button"
             class="appleRestoreBannerBtn"
             @click="showAnnouncementBanner = true"
@@ -821,32 +848,60 @@ function syncTabFromHash() {
   else if (hash === '#mufredat' || hash === '#kaynaklar') activeTab.value = 'curriculum'
 }
 
-// Duyurular Slider State
+// Duyurular Carousel Slider State
 const showAnnouncementBanner = ref(true)
 const currentSlideIdx = ref(0)
 const sliderPaused = ref(false)
+const touchStartX = ref(0)
 let sliderTimer: ReturnType<typeof setInterval> | null = null
 
-const currentAnnouncement = computed(() => {
-  const list = announcementsList.value
-  if (!list.length) return null
-  return list[currentSlideIdx.value % list.length] || list[0]
+const activeAnnouncements = computed(() =>
+  announcementsList.value.filter((a) => a.active !== false)
+)
+
+const safeSlideIdx = computed(() => {
+  const len = activeAnnouncements.value.length
+  if (!len) return 0
+  return currentSlideIdx.value >= len ? 0 : currentSlideIdx.value
 })
 
 function nextSlide() {
-  const len = announcementsList.value.length
+  const len = activeAnnouncements.value.length
   if (len <= 1) return
-  currentSlideIdx.value = (currentSlideIdx.value + 1) % len
+  currentSlideIdx.value = (safeSlideIdx.value + 1) % len
 }
 
 function prevSlide() {
-  const len = announcementsList.value.length
+  const len = activeAnnouncements.value.length
   if (len <= 1) return
-  currentSlideIdx.value = (currentSlideIdx.value - 1 + len) % len
+  currentSlideIdx.value = (safeSlideIdx.value - 1 + len) % len
 }
 
 function goToSlide(idx: number) {
   currentSlideIdx.value = idx
+}
+
+function onSliderTouchStart(e: TouchEvent) {
+  touchStartX.value = e.changedTouches?.[0]?.clientX || 0
+}
+
+function onSliderTouchEnd(e: TouchEvent) {
+  const endX = e.changedTouches?.[0]?.clientX || 0
+  const delta = endX - touchStartX.value
+  if (Math.abs(delta) > 40) {
+    if (delta < 0) nextSlide()
+    else prevSlide()
+  }
+}
+
+function handleAnnouncementCta(href: string, e: MouseEvent) {
+  if (!href || !href.startsWith('#')) return
+  e.preventDefault()
+  if (import.meta.client) {
+    window.location.hash = href
+    syncTabFromHash()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 }
 
 // Scroll State
@@ -871,7 +926,7 @@ onMounted(() => {
   handleScroll()
 
   sliderTimer = setInterval(() => {
-    if (!sliderPaused.value && announcementsList.value.length > 1) {
+    if (!sliderPaused.value && activeAnnouncements.value.length > 1) {
       nextSlide()
     }
   }, 8000)

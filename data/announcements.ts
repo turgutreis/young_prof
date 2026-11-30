@@ -6,6 +6,9 @@ export interface AnnouncementMeeting {
 
 export interface AnnouncementData {
   id?: string
+  kind?: 'urgent' | 'general'
+  image?: string
+  active?: boolean
   eyebrow: string
   title: string
   description: string
@@ -16,6 +19,9 @@ export interface AnnouncementData {
 
 export const initialAnnouncement: AnnouncementData = {
   id: 'duyuru-1',
+  kind: 'urgent',
+  active: true,
+  image: '',
   eyebrow: 'Son duyuru',
   title: 'Yeni dönem buluşması',
   description: 'Yeni dönem planını birlikte şekillendirmek için fikirlerinle aramıza katıl.',
@@ -35,19 +41,41 @@ export const initialAnnouncement: AnnouncementData = {
   buttonHref: 'mailto:info@young-professionals.eu'
 }
 
+export const initialGeneralAnnouncement: AnnouncementData = {
+  id: 'duyuru-genel-1',
+  kind: 'general',
+  active: true,
+  image: '',
+  eyebrow: 'Genel duyuru',
+  title: 'Young Professionals 2026–27 Dönemi',
+  description: 'Güncel sohbet müfredatı, yeni okuma planı kitapları ve şehir rehberleriyle yeni döneme hazırız.',
+  meetings: [],
+  buttonText: 'Kütüphaneyi incele →',
+  buttonHref: '#kutuphane'
+}
+
 export function ensureAnnouncementsList(
   announcement?: AnnouncementData | null,
   announcements?: AnnouncementData[] | null
 ): AnnouncementData[] {
-  const source =
-    Array.isArray(announcements) && announcements.length > 0
-      ? announcements
-      : announcement
-        ? [announcement]
-        : [initialAnnouncement]
+  let source: AnnouncementData[]
+
+  if (Array.isArray(announcements) && announcements.length > 0) {
+    source = announcements
+  } else if (announcement) {
+    source = [
+      { ...announcement, kind: announcement.kind || 'urgent', active: announcement.active !== false },
+      initialGeneralAnnouncement
+    ]
+  } else {
+    source = [initialAnnouncement, initialGeneralAnnouncement]
+  }
 
   return source.map((a, idx) => ({
     id: a.id || `duyuru-${idx + 1}`,
+    kind: a.kind || (idx === 0 ? 'urgent' : 'general'),
+    image: a.image || '',
+    active: a.active !== false,
     eyebrow: a.eyebrow || '',
     title: a.title || '',
     description: a.description || '',

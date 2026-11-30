@@ -408,12 +408,17 @@
           <section v-else-if="activeTab === 'news'" class="editorSection">
             <div class="sectionHeader">
               <div>
-                <h2>📢 Duyurular ve Dönem Buluşmaları</h2>
-                <p>Ana sayfadaki duyuru slider'ını ve buluşma tarihlerini düzenleyin.</p>
+                <h2>📢 Duyurular Slider Yönetimi</h2>
+                <p>Kısa vadeli «Son Duyuru» ve kalıcı «Genel Duyuru» slaytlarını yönetin.</p>
               </div>
-              <button class="addBtn" @click="addNewAnnouncement">
-                ＋ Yeni Duyuru Ekle
-              </button>
+              <div class="annAddGroup">
+                <button class="addBtn" @click="addNewAnnouncement('urgent')">
+                  🔴 ＋ Son Duyuru
+                </button>
+                <button class="addBtn annGeneralAddBtn" @click="addNewAnnouncement('general')">
+                  🔵 ＋ Genel Duyuru
+                </button>
+              </div>
             </div>
 
             <!-- Announcement Slide Selector Pills -->
@@ -424,23 +429,60 @@
                 :class="['stepPill', { active: selectedAnnouncementIdx === aIdx }]"
                 @click="selectedAnnouncementIdx = aIdx"
               >
-                📢 {{ aIdx + 1 }}. Duyuru
-                <small v-if="ann.title">· {{ ann.title.slice(0, 22) }}{{ ann.title.length > 22 ? '…' : '' }}</small>
+                {{ ann.kind === 'general' ? '🔵' : '🔴' }} {{ aIdx + 1 }}.
+                <small v-if="ann.title">{{ ann.title.slice(0, 22) }}{{ ann.title.length > 22 ? '…' : '' }}</small>
+                <small v-if="ann.active === false" style="opacity: 0.7;">(Gizli)</small>
               </button>
             </div>
 
             <div class="cardBox" v-if="currentAnnouncement">
               <div class="tripMetaHeader">
                 <h3>Duyuru Kartı Bilgileri ({{ selectedAnnouncementIdx + 1 }} / {{ announcementsList.length }})</h3>
-                <button
-                  v-if="announcementsList.length > 1"
-                  type="button"
-                  class="deleteBtn"
-                  @click="confirmDeleteAnnouncement(selectedAnnouncementIdx)"
-                >
-                  🗑 Bu Duyuruyu Sil
-                </button>
+                <div class="annCardHeaderActions">
+                  <button
+                    type="button"
+                    class="annOrderBtn"
+                    :disabled="selectedAnnouncementIdx === 0"
+                    @click="moveAnnouncement(selectedAnnouncementIdx, -1)"
+                  >
+                    ← Öne Al
+                  </button>
+                  <button
+                    type="button"
+                    class="annOrderBtn"
+                    :disabled="selectedAnnouncementIdx === announcementsList.length - 1"
+                    @click="moveAnnouncement(selectedAnnouncementIdx, 1)"
+                  >
+                    → Sona Al
+                  </button>
+                  <button
+                    v-if="announcementsList.length > 1"
+                    type="button"
+                    class="deleteBtn"
+                    @click="confirmDeleteAnnouncement(selectedAnnouncementIdx)"
+                  >
+                    🗑 Bu Duyuruyu Sil
+                  </button>
+                </div>
               </div>
+
+              <div class="formGrid">
+                <div class="formGroup">
+                  <label>Duyuru Türü</label>
+                  <select v-model="currentAnnouncement.kind">
+                    <option value="urgent">🔴 Son Duyuru (Kısa Vadeli / Acil)</option>
+                    <option value="general">🔵 Genel Duyuru</option>
+                  </select>
+                </div>
+                <div class="formGroup">
+                  <label>Yayın Durumu</label>
+                  <label class="annActiveCheck">
+                    <input v-model="currentAnnouncement.active" type="checkbox" />
+                    <span>Yayında (Aktif)</span>
+                  </label>
+                </div>
+              </div>
+
               <div class="formGrid">
                 <div class="formGroup">
                   <label>Üst Başlık (Eyebrow)</label>
@@ -463,8 +505,37 @@
                   <input v-model="currentAnnouncement.buttonText" type="text" />
                 </div>
                 <div class="formGroup">
-                  <label>Buton Bağlantısı (E-posta veya Link)</label>
+                  <label>Buton Bağlantısı (E-posta, Link veya #kutuphane)</label>
                   <input v-model="currentAnnouncement.buttonHref" type="text" />
+                </div>
+              </div>
+
+              <div class="formGroup fullWidth" style="margin-top: 0.75rem;">
+                <label>Görsel / Afiş (Opsiyonel)</label>
+                <div class="annImageRow">
+                  <img
+                    v-if="currentAnnouncement.image"
+                    :src="currentAnnouncement.image"
+                    alt="Duyuru görseli"
+                    class="miniBannerPreview"
+                  />
+                  <label class="uploadCoverLabel">
+                    📷 Görsel Seç & Yükle
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style="display: none;"
+                      @change="handleAnnouncementImageUpload"
+                    />
+                  </label>
+                  <button
+                    v-if="currentAnnouncement.image"
+                    type="button"
+                    class="deleteBtn"
+                    @click="currentAnnouncement.image = ''"
+                  >
+                    ✕ Görseli Kaldır
+                  </button>
                 </div>
               </div>
 
@@ -1384,7 +1455,10 @@ async function saveChanges() {
   try {
     sortAllCurriculumSteps()
     if (content.value.announcements && content.value.announcements.length > 0) {
-      content.value.announcement = content.value.announcements[0]
+      const firstUrgent = content.value.announcements.find(
+        (a) => a.kind === 'urgent' && a.active !== false
+      )
+      content.value.announcement = firstUrgent || content.value.announcements[0]
     }
 
     const res = await $fetch<{ success: boolean; message: string }>('/api/admin/content', {
@@ -1835,18 +1909,54 @@ const currentAnnouncement = computed<AnnouncementData>(() => {
   return announcementsList.value[selectedAnnouncementIdx.value] || announcementsList.value[0]
 })
 
-function addNewAnnouncement() {
-  const nextNum = announcementsList.value.length + 1
-  announcementsList.value.push({
+function addNewAnnouncement(kind: 'urgent' | 'general' = 'general') {
+  const isUrgent = kind === 'urgent'
+  const newSlide: AnnouncementData = {
     id: `duyuru-${Date.now()}`,
-    eyebrow: 'Yeni duyuru',
-    title: `${nextNum}. Duyuru Başlığı`,
+    kind,
+    active: true,
+    image: '',
+    eyebrow: isUrgent ? 'Son duyuru' : 'Genel duyuru',
+    title: isUrgent ? 'Kısa Vadeli Duyuru' : 'Yeni Genel Duyuru',
     description: 'Duyuru açıklamasını buraya yazabilirsiniz.',
     meetings: [],
-    buttonText: 'Bilgi al ↗',
-    buttonHref: 'mailto:info@young-professionals.eu'
-  })
-  selectedAnnouncementIdx.value = announcementsList.value.length - 1
+    buttonText: isUrgent ? 'Bilgi al ↗' : 'İncele →',
+    buttonHref: isUrgent ? 'mailto:info@young-professionals.eu' : '#kutuphane'
+  }
+  if (isUrgent) {
+    announcementsList.value.unshift(newSlide)
+    selectedAnnouncementIdx.value = 0
+  } else {
+    announcementsList.value.push(newSlide)
+    selectedAnnouncementIdx.value = announcementsList.value.length - 1
+  }
+}
+
+function moveAnnouncement(idx: number, delta: number) {
+  const targetIdx = idx + delta
+  if (targetIdx < 0 || targetIdx >= announcementsList.value.length) return
+  const [item] = announcementsList.value.splice(idx, 1)
+  announcementsList.value.splice(targetIdx, 0, item)
+  selectedAnnouncementIdx.value = targetIdx
+}
+
+async function handleAnnouncementImageUpload(e: Event) {
+  const target = e.target as HTMLInputElement
+  if (!target.files || !target.files[0] || !currentAnnouncement.value) return
+  const file = target.files[0]
+  try {
+    const res = await uploadFileToR2Client(file, 'announcements')
+    if (res.success && res.href) {
+      currentAnnouncement.value.image = res.href
+      feedbackType.value = 'success'
+      feedbackMsg.value = 'Duyuru görseli yüklendi!'
+      setTimeout(() => { feedbackMsg.value = '' }, 3000)
+    }
+  } catch (err: any) {
+    alert('Görsel yüklenemedi: ' + (err.data?.statusMessage || err.message))
+  } finally {
+    target.value = ''
+  }
 }
 
 function confirmDeleteAnnouncement(aIdx: number) {
@@ -4250,5 +4360,68 @@ input:focus, textarea:focus, select:focus {
     width: 100%;
     grid-template-columns: 1fr;
   }
+}
+
+/* Announcements Carousel Editor Helpers */
+.annAddGroup {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.annGeneralAddBtn {
+  background: #2563eb;
+}
+
+.annGeneralAddBtn:hover {
+  background: #1d4ed8;
+}
+
+.annCardHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.annOrderBtn {
+  background: #242432;
+  color: #cbd5e1;
+  border: 1px solid #323244;
+  border-radius: 6px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.annOrderBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.annActiveCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #0d0d12;
+  border: 1px solid #2e2e3e;
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+  color: #f1f5f9;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.annActiveCheck input {
+  width: auto;
+  margin: 0;
+}
+
+.annImageRow {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
 }
 </style>
