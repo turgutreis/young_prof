@@ -237,72 +237,210 @@
           <button type="button" @click="topicSearchQuery = ''">Aramayı temizle</button>
         </div>
 
-        <!-- 2-Column Topic Cards Grid with Direct 1-Click PDFs -->
-        <div v-if="displayedTopics.length" class="appleTopicGrid">
-          <article
-            v-for="item in displayedTopics"
-            :key="`${item.step}-${item.topic.no}-${item.topic.title}`"
-            class="appleTopicCard"
-          >
-            <div class="appleTopicTop">
-              <div class="appleTopicBadges">
-                <span :class="['appleTopicNo', getStepDotClass(item.step)]">
-                  {{ item.topic.no }}
-                </span>
-                <span v-if="topicSearchQuery.trim()" class="appleTopicStepTag">
-                  {{ item.step === 'ÖZEL GÜNLER' ? 'Özel' : `${item.step} Kat.` }}
-                </span>
-              </div>
-              <h3>{{ item.topic.title }}</h3>
+        <!-- Adaptive Master-Detail Split View (Desktop Split / Mobile Clean Accordion) -->
+        <div v-if="displayedTopics.length" class="appleCurriculumSplit">
+          <!-- Left Column: Compact Topic List -->
+          <div class="appleTopicMasterCard">
+            <div class="appleMasterHeader">
+              <span>
+                {{
+                  topicSearchQuery.trim()
+                    ? 'Arama Sonuçları'
+                    : openStep === 'ÖZEL GÜNLER'
+                      ? 'Özel Günler'
+                      : `${openStep} Kategorisi`
+                }}
+              </span>
+              <strong>{{ displayedTopics.length }} konu</strong>
             </div>
 
-            <div v-if="item.topic.files && item.topic.files.length" class="applePdfList">
+            <div class="appleMasterListBody">
               <div
-                v-for="file in item.topic.files"
+                v-for="item in displayedTopics"
+                :key="getTopicKey(item)"
+                class="appleMasterItem"
+              >
+                <button
+                  type="button"
+                  :class="[
+                    'appleMasterRow',
+                    {
+                      'is-selected': activeTopicItem && getTopicKey(activeTopicItem) === getTopicKey(item),
+                      'is-expanded': mobileExpandedTopicKey === getTopicKey(item)
+                    }
+                  ]"
+                  @click="handleTopicClick(item)"
+                >
+                  <span :class="['appleTopicNo', getStepDotClass(item.step)]">
+                    {{ item.topic.no }}
+                  </span>
+
+                  <div class="appleMasterTitleCol">
+                    <span class="appleMasterTitle">{{ item.topic.title }}</span>
+                    <span v-if="topicSearchQuery.trim()" class="appleTopicStepTag">
+                      {{ item.step === 'ÖZEL GÜNLER' ? 'Özel' : `${item.step} Kat.` }}
+                    </span>
+                  </div>
+
+                  <div class="appleMasterMeta">
+                    <span class="appleFileCountPill">
+                      {{ item.topic.files?.length ? `${item.topic.files.length} dosya` : 'Yakında' }}
+                    </span>
+                    <span class="appleRowChevron" aria-hidden="true">›</span>
+                  </div>
+                </button>
+
+                <!-- Mobile-only Inline Accordion Drawer -->
+                <div
+                  v-if="mobileExpandedTopicKey === getTopicKey(item)"
+                  class="appleMobileTopicDrawer"
+                >
+                  <div v-if="item.topic.files && item.topic.files.length" class="applePdfList">
+                    <div
+                      v-for="file in item.topic.files"
+                      :key="file.href"
+                      class="applePdfRow"
+                      role="button"
+                      tabindex="0"
+                      @click="openPdf(file)"
+                      @keydown.enter.prevent="openPdf(file)"
+                    >
+                      <span class="applePdfBadge">PDF</span>
+                      <span class="applePdfTitle">{{ file.title }}</span>
+                      <div class="applePdfActions" @click.stop>
+                        <button
+                          type="button"
+                          class="appleIconBtn"
+                          title="Önizle"
+                          aria-label="Önizle"
+                          @click="openPdf(file)"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                        </button>
+                        <a
+                          :href="getDownloadHref(file.href)"
+                          target="_blank"
+                          rel="noreferrer"
+                          class="appleIconBtn"
+                          title="İndir"
+                          aria-label="İndir"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                          </svg>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                  <div v-else class="appleTopicEmpty">
+                    Dosyalar yakında eklenecek
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Sticky Desktop PDF Detail Pane -->
+          <aside v-if="activeTopicItem" class="appleTopicDetailPane" aria-label="Konu dosyaları">
+            <div class="appleDetailHeader">
+              <div class="appleDetailMetaRow">
+                <span :class="['appleTopicNo', getStepDotClass(activeTopicItem.step)]">
+                  {{ activeTopicItem.topic.no }}
+                </span>
+                <span class="appleDetailGroupLabel">
+                  {{
+                    activeTopicItem.step === 'ÖZEL GÜNLER'
+                      ? 'Özel Günler'
+                      : `${activeTopicItem.step} Kategorisi`
+                  }}
+                </span>
+                <span class="appleFileCountPill">
+                  {{
+                    activeTopicItem.topic.files?.length
+                      ? `${activeTopicItem.topic.files.length} PDF dosyası`
+                      : 'Dosya yok'
+                  }}
+                </span>
+              </div>
+              <h2>{{ activeTopicItem.topic.title }}</h2>
+            </div>
+
+            <div
+              v-if="activeTopicItem.topic.files && activeTopicItem.topic.files.length"
+              class="appleDetailPdfList"
+            >
+              <div
+                v-for="file in activeTopicItem.topic.files"
                 :key="file.href"
-                class="applePdfRow"
+                class="appleDetailPdfRow"
                 role="button"
                 tabindex="0"
                 @click="openPdf(file)"
                 @keydown.enter.prevent="openPdf(file)"
               >
-                <span class="applePdfBadge">PDF</span>
-                <span class="applePdfTitle">{{ file.title }}</span>
-                <div class="applePdfActions" @click.stop>
+                <div class="appleDetailPdfInfo">
+                  <span class="applePdfBadge">PDF</span>
+                  <span class="appleDetailPdfTitle">{{ file.title }}</span>
+                </div>
+
+                <div class="appleDetailActions" @click.stop>
                   <button
                     type="button"
-                    class="appleIconBtn"
-                    title="Önizle"
-                    aria-label="Önizle"
+                    class="applePreviewPillBtn"
                     @click="openPdf(file)"
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
+                    Önizle
                   </button>
                   <a
                     :href="getDownloadHref(file.href)"
                     target="_blank"
                     rel="noreferrer"
-                    class="appleIconBtn"
+                    class="appleDownloadPillBtn"
                     title="İndir"
-                    aria-label="İndir"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                       <polyline points="7 10 12 15 17 10" />
                       <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
+                    <span>İndir</span>
                   </a>
                 </div>
               </div>
             </div>
 
-            <div v-else class="appleTopicEmpty">
-              Dosyalar yakında eklenecek
+            <div v-else class="appleDetailEmpty">
+              <span>📄</span>
+              <p>Bu konu için PDF dosyaları yakında eklenecek.</p>
             </div>
-          </article>
+
+            <div v-if="displayedTopics.length > 1" class="appleDetailFooter">
+              <button
+                type="button"
+                class="appleDetailNavBtn"
+                :disabled="activeTopicIndex <= 0"
+                @click="selectRelativeTopic(-1)"
+              >
+                ← Önceki konu
+              </button>
+              <span class="appleDetailCounter">
+                {{ activeTopicIndex + 1 }} / {{ displayedTopics.length }}
+              </span>
+              <button
+                type="button"
+                class="appleDetailNavBtn"
+                :disabled="activeTopicIndex >= displayedTopics.length - 1"
+                @click="selectRelativeTopic(1)"
+              >
+                Sonraki konu →
+              </button>
+            </div>
+          </aside>
         </div>
 
         <div v-else class="appleEmptyState">
@@ -941,9 +1079,17 @@ onUnmounted(() => {
 // Tab 1: Curriculum State (Defaults immediately to A so 0 extra clicks needed)
 const openStep = ref<string>('A')
 const topicSearchQuery = ref('')
+const selectedTopicKey = ref<string>('')
+const mobileExpandedTopicKey = ref<string | null>(null)
+
+function getTopicKey(item: { step: string; topic: CurriculumTopic }): string {
+  return `${item.step}::${item.topic.no}::${item.topic.title}`
+}
 
 function selectStep(step: string) {
   openStep.value = step
+  selectedTopicKey.value = ''
+  mobileExpandedTopicKey.value = null
 }
 
 function getStepDotClass(step: string) {
@@ -980,6 +1126,31 @@ const displayedTopics = computed<{ step: string; topic: CurriculumTopic }[]>(() 
   }
   return results
 })
+
+const activeTopicItem = computed(() => {
+  const list = displayedTopics.value
+  if (!list.length) return null
+  return list.find((it) => getTopicKey(it) === selectedTopicKey.value) || list[0]
+})
+
+const activeTopicIndex = computed(() => {
+  if (!activeTopicItem.value) return -1
+  const targetKey = getTopicKey(activeTopicItem.value)
+  return displayedTopics.value.findIndex((it) => getTopicKey(it) === targetKey)
+})
+
+function handleTopicClick(item: { step: string; topic: CurriculumTopic }) {
+  const key = getTopicKey(item)
+  selectedTopicKey.value = key
+  mobileExpandedTopicKey.value = mobileExpandedTopicKey.value === key ? null : key
+}
+
+function selectRelativeTopic(delta: number) {
+  const nextIdx = activeTopicIndex.value + delta
+  if (nextIdx >= 0 && nextIdx < displayedTopics.value.length) {
+    selectedTopicKey.value = getTopicKey(displayedTopics.value[nextIdx])
+  }
+}
 
 // Tab 2: Library Search
 const bookSearchQuery = ref('')

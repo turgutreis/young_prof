@@ -672,8 +672,332 @@ textarea {
 }
 
 /* =========================================================
-   5. Tab 1: Müfredat 2-Col Topic Cards & 1-Click PDFs
+   5. Tab 1: Müfredat Adaptive Split-View & Mobile Accordion
    ========================================================= */
+.appleCurriculumSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 410px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appleTopicMasterCard {
+  background: var(--apple-card);
+  border: 1px solid var(--apple-border);
+  border-radius: var(--apple-radius);
+  box-shadow: var(--apple-shadow);
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appleMasterHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  background: #fafafa;
+  border-bottom: 1px solid var(--apple-border);
+  font-size: 12.5px;
+  color: var(--apple-muted);
+}
+
+.appleMasterHeader span {
+  font-weight: 700;
+  color: var(--apple-ink);
+}
+
+.appleMasterHeader strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.appleMasterListBody {
+  max-height: calc(100vh - 220px);
+  min-height: 360px;
+  overflow-y: auto;
+}
+
+.appleMasterItem {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appleMasterItem:last-child {
+  border-bottom: 0;
+}
+
+.appleMasterRow {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  min-width: 0;
+}
+
+.appleMasterRow:hover {
+  background: #f5f5f7;
+}
+
+.appleMasterRow.is-selected {
+  background: rgba(0, 113, 227, 0.08);
+}
+
+.appleMasterRow.is-selected .appleMasterTitle {
+  color: var(--apple-blue);
+}
+
+.appleMasterTitleCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.appleMasterTitle {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.32;
+  color: var(--apple-ink);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.appleMasterMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.appleFileCountPill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--apple-muted);
+  background: var(--apple-bg);
+  padding: 3px 8px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.appleRowChevron {
+  font-size: 17px;
+  line-height: 1;
+  color: #aeaeb2;
+  transition: transform 0.2s ease, color 0.15s ease;
+}
+
+.appleMasterRow.is-selected .appleRowChevron {
+  color: var(--apple-blue);
+}
+
+/* Mobile drawer hidden on Desktop */
+.appleMobileTopicDrawer {
+  display: none;
+}
+
+/* Sticky Right-Hand Detail Pane (Desktop) */
+.appleTopicDetailPane {
+  position: sticky;
+  top: 82px;
+  background: var(--apple-card);
+  border: 1px solid var(--apple-border);
+  border-radius: 22px;
+  padding: 26px;
+  box-shadow: var(--apple-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appleDetailHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--apple-border);
+}
+
+.appleDetailMetaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appleDetailGroupLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--apple-muted);
+}
+
+.appleDetailHeader h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: var(--apple-ink);
+  overflow-wrap: anywhere;
+}
+
+.appleDetailPdfList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.appleDetailPdfRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 14px;
+  background: var(--apple-bg);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  min-width: 0;
+}
+
+.appleDetailPdfRow:hover {
+  background: #ececf0;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+.appleDetailPdfInfo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.appleDetailPdfTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--apple-ink);
+  overflow-wrap: anywhere;
+}
+
+.appleDetailActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.applePreviewPillBtn {
+  border: 0;
+  background: var(--apple-ink);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.applePreviewPillBtn:hover {
+  opacity: 0.88;
+}
+
+.appleDownloadPillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #ffffff;
+  border: 1px solid var(--apple-border);
+  color: var(--apple-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.appleDownloadPillBtn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.appleDownloadPillBtn:hover {
+  border-color: var(--apple-red);
+  color: var(--apple-red);
+}
+
+.appleDetailEmpty {
+  padding: 36px 20px;
+  text-align: center;
+  background: var(--apple-bg);
+  border-radius: 16px;
+  color: var(--apple-muted);
+}
+
+.appleDetailEmpty span {
+  display: block;
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.appleDetailEmpty p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.appleDetailFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--apple-border);
+}
+
+.appleDetailNavBtn {
+  border: 1px solid var(--apple-border);
+  background: #ffffff;
+  color: var(--apple-ink);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.appleDetailNavBtn:hover:not(:disabled) {
+  background: var(--apple-bg);
+}
+
+.appleDetailNavBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.appleDetailCounter {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--apple-muted);
+}
+
 .appleTopicGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1666,6 +1990,48 @@ textarea {
 
   .appleContactLayout {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .appleCurriculumSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appleTopicDetailPane {
+    display: none;
+  }
+
+  .appleMasterListBody {
+    max-height: none;
+    min-height: 0;
+    overflow-y: visible;
+  }
+
+  .appleMasterRow.is-selected {
+    background: transparent;
+  }
+
+  .appleMasterRow.is-selected .appleMasterTitle {
+    color: var(--apple-ink);
+  }
+
+  .appleMasterRow.is-expanded {
+    background: #fafafa;
+  }
+
+  .appleMasterRow.is-expanded .appleRowChevron {
+    transform: rotate(90deg);
+    color: var(--apple-ink);
+  }
+
+  .appleMobileTopicDrawer {
+    display: block;
+    padding: 0 14px 14px;
+    background: #fafafa;
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
