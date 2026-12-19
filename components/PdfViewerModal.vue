@@ -1,147 +1,141 @@
 <template>
-  <v-dialog
-    :model-value="modelValue"
-    :fullscreen="isMobile"
-    :max-width="isMobile ? undefined : '1050px'"
-    :height="isMobile ? undefined : '92vh'"
-    scrollable
-    @update:model-value="handleDialogUpdate"
-  >
-    <v-card
-      class="pdfModalCard d-flex flex-column h-100 pa-0 elevation-6"
-      :rounded="isMobile ? '0' : 'xl'"
+  <Teleport to="body">
+    <div
+      v-if="modelValue"
+      class="pdfBackdrop"
+      role="dialog"
+      aria-modal="true"
+      :aria-label="file?.name || 'PDF Önizleme'"
+      @click.self="closeModal"
     >
-      <!-- Minimal App-Style Header: Just One Back Arrow + Title + Actions -->
-      <header class="pdfModalHeader">
-        <button
-          type="button"
-          class="pdfBackIconBtn"
-          aria-label="Geri dön"
-          title="Geri"
-          @click="closeModal"
-        >
-          <v-icon icon="mdi-arrow-left" size="22"></v-icon>
-        </button>
+      <div class="pdfShell">
+        <!-- Minimal App-Style Header: Single Back Arrow + Title + Actions -->
+        <header class="pdfModalHeader">
+          <button
+            type="button"
+            class="pdfBackIconBtn"
+            aria-label="Geri dön"
+            title="Geri"
+            @click="closeModal"
+          >
+            <v-icon icon="mdi-arrow-left" size="22"></v-icon>
+          </button>
 
-        <div class="pdfTitleWrap">
-          <div class="pdfTitle" :title="file?.name">{{ file?.name }}</div>
-          <div v-if="file?.folderPath" class="pdfSubtitle" :title="file?.folderPath">
-            {{ file?.folderPath }}
+          <div class="pdfTitleWrap">
+            <div class="pdfTitle" :title="file?.name">{{ file?.name }}</div>
+            <div v-if="file?.folderPath" class="pdfSubtitle" :title="file?.folderPath">
+              {{ file?.folderPath }}
+            </div>
           </div>
-        </div>
 
-        <div class="pdfHeaderActions">
-          <!-- Audio Button inside Viewer -->
-          <v-btn
-            v-if="file?.hasAudio"
-            color="primary"
-            variant="flat"
-            size="small"
-            rounded="pill"
-            class="font-weight-bold d-none d-sm-inline-flex"
-            prepend-icon="mdi-headphones"
-            @click="$emit('play-audio', file)"
-          >
-            Audio
-          </v-btn>
-
-          <!-- Open in new tab (desktop / tablet) -->
-          <a
-            v-if="file?.previewUrl"
-            :href="file.previewUrl"
-            target="_blank"
-            rel="noreferrer"
-            class="pdfActionIconBtn d-none d-sm-inline-flex"
-            title="Yeni Sekme"
-            aria-label="Yeni Sekme"
-          >
-            <v-icon icon="mdi-open-in-new" size="18"></v-icon>
-          </a>
-
-          <!-- Download -->
-          <a
-            v-if="file?.downloadUrl"
-            :href="file.downloadUrl"
-            target="_blank"
-            rel="noreferrer"
-            class="pdfActionIconBtn"
-            title="İndir"
-            aria-label="İndir"
-          >
-            <v-icon icon="mdi-download" size="20"></v-icon>
-          </a>
-        </div>
-      </header>
-
-      <!-- Full-bleed PDF / Image Viewer Body -->
-      <v-card-text class="pdfModalBody flex-grow-1 pa-0 position-relative">
-        <div v-if="loading" class="pdfLoadingOverlay">
-          <v-progress-circular indeterminate color="primary" size="48" width="4" class="mb-3"></v-progress-circular>
-          <span class="text-body-2 font-weight-medium">Dosya yükleniyor...</span>
-        </div>
-
-        <!-- Direct Image View -->
-        <div v-if="isImage" class="pdfImageWrap">
-          <img
-            :src="file?.previewUrl"
-            :alt="file?.name"
-            class="pdfImageEl rounded-lg elevation-4"
-            @load="loading = false"
-            @error="loading = false; loadError = true"
-          />
-        </div>
-
-        <!-- PDF Iframe (Full 100% Width & Height) -->
-        <iframe
-          v-else-if="iframeSrc && !loadError"
-          :src="iframeSrc"
-          class="pdfIframe"
-          title="PDF Önizleme"
-          @load="loading = false"
-          @error="loading = false; loadError = true"
-        ></iframe>
-
-        <!-- Fallback Error State -->
-        <div v-else class="pdfErrorState">
-          <v-icon icon="mdi-alert-circle-outline" color="warning" size="56" class="mb-3"></v-icon>
-          <p class="text-h6 font-weight-bold mb-2">Önizleme yüklenemedi</p>
-          <p class="text-body-2 mb-5" style="max-width: 440px; color: rgba(255,255,255,0.72);">
-            Tarayıcınız bu dosyayı yerleşik görüntüleyicide açamıyor olabilir. Dosyayı doğrudan indirebilir veya yeni sekmede açabilirsiniz.
-          </p>
-          <div class="d-flex flex-wrap justify-center gap-2">
-            <v-btn
-              v-if="file?.downloadUrl"
-              color="primary"
-              rounded="pill"
-              class="font-weight-bold"
-              prepend-icon="mdi-download"
-              :href="file.downloadUrl"
-              target="_blank"
+          <div class="pdfHeaderActions">
+            <button
+              v-if="file?.hasAudio"
+              type="button"
+              class="pdfActionIconBtn d-none d-sm-inline-flex"
+              title="Audio"
+              aria-label="Audio"
+              @click="file && $emit('play-audio', file)"
             >
-              Dosyayı İndir
-            </v-btn>
-            <v-btn
+              <v-icon icon="mdi-headphones" size="20"></v-icon>
+            </button>
+
+            <a
               v-if="file?.previewUrl"
-              variant="outlined"
-              color="white"
-              rounded="pill"
-              class="font-weight-medium"
-              prepend-icon="mdi-open-in-new"
               :href="file.previewUrl"
               target="_blank"
+              rel="noreferrer"
+              class="pdfActionIconBtn d-none d-sm-inline-flex"
+              title="Yeni Sekme"
+              aria-label="Yeni Sekme"
             >
-              Yeni Sekmede Aç
-            </v-btn>
+              <v-icon icon="mdi-open-in-new" size="18"></v-icon>
+            </a>
+
+            <a
+              v-if="file?.downloadUrl"
+              :href="file.downloadUrl"
+              target="_blank"
+              rel="noreferrer"
+              class="pdfActionIconBtn"
+              title="İndir"
+              aria-label="İndir"
+            >
+              <v-icon icon="mdi-download" size="20"></v-icon>
+            </a>
+          </div>
+        </header>
+
+        <!-- Zero-Transform Full-Bleed Viewer Body -->
+        <div class="pdfModalBody">
+          <div v-if="loading" class="pdfLoadingOverlay">
+            <v-progress-circular indeterminate color="primary" size="48" width="4" class="mb-3"></v-progress-circular>
+            <span class="text-body-2 font-weight-medium">Dosya yükleniyor...</span>
+          </div>
+
+          <!-- Direct Image View -->
+          <div v-if="isImage" class="pdfImageWrap">
+            <img
+              :src="file?.previewUrl"
+              :alt="file?.name"
+              class="pdfImageEl"
+              @load="loading = false"
+              @error="loading = false; loadError = true"
+            />
+          </div>
+
+          <!-- Full-Width/Height PDF Iframe -->
+          <iframe
+            v-else-if="iframeSrc && !loadError"
+            :key="iframeSrc"
+            :src="iframeSrc"
+            class="pdfIframe"
+            title="PDF Önizleme"
+            @load="loading = false"
+            @error="loading = false; loadError = true"
+          ></iframe>
+
+          <!-- Fallback Error State -->
+          <div v-else class="pdfErrorState">
+            <v-icon icon="mdi-alert-circle-outline" color="warning" size="56" class="mb-3"></v-icon>
+            <p class="text-h6 font-weight-bold mb-2">Önizleme yüklenemedi</p>
+            <p class="text-body-2 mb-5" style="max-width: 440px; color: rgba(255,255,255,0.75);">
+              Tarayıcınız bu dosyayı yerleşik görüntüleyicide açamıyor olabilir. Dosyayı doğrudan indirebilir veya yeni sekmede açabilirsiniz.
+            </p>
+            <div class="d-flex flex-wrap justify-center gap-2">
+              <v-btn
+                v-if="file?.downloadUrl"
+                color="primary"
+                rounded="pill"
+                class="font-weight-bold"
+                prepend-icon="mdi-download"
+                :href="file.downloadUrl"
+                target="_blank"
+              >
+                Dosyayı İndir
+              </v-btn>
+              <v-btn
+                v-if="file?.previewUrl"
+                variant="outlined"
+                color="white"
+                rounded="pill"
+                class="font-weight-medium"
+                prepend-icon="mdi-open-in-new"
+                :href="file.previewUrl"
+                target="_blank"
+              >
+                Yeni Sekmede Aç
+              </v-btn>
+            </div>
           </div>
         </div>
-      </v-card-text>
-    </v-card>
-  </v-dialog>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
-import { useDisplay } from 'vuetify'
 import type { SohbetFile } from '~/server/api/sohbets/index.get'
 
 const props = defineProps<{
@@ -154,13 +148,11 @@ const emit = defineEmits<{
   (e: 'play-audio', file: SohbetFile): void
 }>()
 
-const display = useDisplay()
-const isMobile = computed(() => display.smAndDown.value)
-
 const loading = ref(true)
 const loadError = ref(false)
 let timeoutId: ReturnType<typeof setTimeout> | null = null
 let hasPushedHistory = false
+let previousBodyOverflow = ''
 
 const isImage = computed(() => {
   if (!props.file) return false
@@ -175,12 +167,7 @@ const isImage = computed(() => {
   )
 })
 
-const iframeSrc = computed(() => {
-  const url = props.file?.previewUrl
-  if (!url) return ''
-  if (url.includes('#')) return url
-  return `${url}#view=FitH`
-})
+const iframeSrc = computed(() => props.file?.previewUrl || '')
 
 function onPopState() {
   if (props.modelValue) {
@@ -189,15 +176,28 @@ function onPopState() {
   }
 }
 
-function attachHistoryGuard() {
-  if (!import.meta.client || hasPushedHistory) return
-  window.history.pushState({ pdfViewerOpen: true }, '')
-  window.addEventListener('popstate', onPopState)
-  hasPushedHistory = true
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && props.modelValue) {
+    closeModal()
+  }
 }
 
-function detachHistoryGuard(goBack: boolean) {
+function onOpen() {
   if (!import.meta.client) return
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+  window.addEventListener('keydown', onKeyDown)
+  if (!hasPushedHistory) {
+    window.history.pushState({ pdfViewerOpen: true }, '')
+    window.addEventListener('popstate', onPopState)
+    hasPushedHistory = true
+  }
+}
+
+function onClose(goBack: boolean) {
+  if (!import.meta.client) return
+  document.body.style.overflow = previousBodyOverflow
+  window.removeEventListener('keydown', onKeyDown)
   window.removeEventListener('popstate', onPopState)
   if (hasPushedHistory) {
     hasPushedHistory = false
@@ -211,17 +211,20 @@ function closeModal() {
   emit('update:modelValue', false)
 }
 
-function handleDialogUpdate(value: boolean) {
-  emit('update:modelValue', value)
-}
-
 watch(
   () => props.modelValue,
   (isOpen) => {
     if (isOpen) {
-      attachHistoryGuard()
+      loading.value = true
+      loadError.value = false
+      if (timeoutId) clearTimeout(timeoutId)
+      timeoutId = setTimeout(() => {
+        loading.value = false
+      }, 8000)
+      onOpen()
     } else {
-      detachHistoryGuard(true)
+      if (timeoutId) clearTimeout(timeoutId)
+      onClose(true)
     }
   },
   { immediate: true }
@@ -230,6 +233,7 @@ watch(
 watch(
   () => props.file,
   () => {
+    if (!props.modelValue) return
     loading.value = true
     loadError.value = false
     if (timeoutId) clearTimeout(timeoutId)
@@ -241,22 +245,36 @@ watch(
 
 onBeforeUnmount(() => {
   if (timeoutId) clearTimeout(timeoutId)
-  detachHistoryGuard(false)
+  onClose(false)
 })
 </script>
 
 <style scoped>
-.pdfModalCard {
-  width: 100%;
-  height: 100%;
+.pdfBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 20px;
+}
+
+.pdfShell {
+  width: min(1050px, 100%);
+  height: min(92vh, 100%);
+  display: flex;
+  flex-direction: column;
   background: #232325;
+  border-radius: 20px;
   overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
 }
 
 .pdfModalHeader {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -324,8 +342,9 @@ onBeforeUnmount(() => {
 
 .pdfModalBody {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   width: 100%;
+  height: 100%;
   min-height: 0;
   background: #232325;
   overflow: hidden;
@@ -339,7 +358,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(35, 35, 37, 0.88);
+  background: rgba(35, 35, 37, 0.9);
   color: #ffffff;
   pointer-events: none;
 }
@@ -358,6 +377,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  border-radius: 10px;
 }
 
 .pdfIframe {
@@ -365,8 +385,8 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
   border: 0;
+  display: block;
   background: #232325;
 }
 
@@ -384,5 +404,24 @@ onBeforeUnmount(() => {
 
 .gap-2 {
   gap: 8px;
+}
+
+/* True Edge-to-Edge Fullscreen on Smartphones & Tablets */
+@media (max-width: 959px) {
+  .pdfBackdrop {
+    padding: 0;
+    background: #232325;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .pdfShell {
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 </style>
