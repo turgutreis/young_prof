@@ -1371,43 +1371,15 @@
                 ></textarea>
               </div>
 
-              <!-- Main Banner Image -->
-              <div class="actModalSection">
-                <label class="actModalSectionLabel">Ana Afiş / Kapak Görseli</label>
-                <div class="annImageRow">
-                  <img
-                    v-if="activityModal.bannerImage"
-                    :src="activityModal.bannerImage"
-                    alt="Afiş önizleme"
-                    class="miniBannerPreview"
-                  />
-                  <label class="uploadCoverLabel" :class="{ disabled: activityModal.uploadingBanner }">
-                    {{ activityModal.uploadingBanner ? '⏳ Yükleniyor...' : '📷 Afiş Seç & Yükle' }}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      style="display: none;"
-                      :disabled="activityModal.uploadingBanner"
-                      @change="handleActivityModalBannerUpload"
-                    />
-                  </label>
-                  <button
-                    v-if="activityModal.bannerImage"
-                    type="button"
-                    class="deleteBtn"
-                    @click="activityModal.bannerImage = ''"
-                  >
-                    ✕ Kaldır
-                  </button>
-                </div>
-              </div>
-
-              <!-- Media Gallery (Multiple Images & Videos) -->
+              <!-- Single Unified Photo & Video Upload Section -->
               <div class="actModalSection">
                 <div class="actGalleryHeader">
-                  <label class="actModalSectionLabel">
-                    Fotoğraf & Video Galerisi ({{ activityModal.media.length }})
-                  </label>
+                  <div>
+                    <label class="actModalSectionLabel">
+                      Fotoğraf & Videolar ({{ activityModal.media.length }})
+                    </label>
+                    <small class="actModalSubHint">İlk fotoğraf otomatik kapak görseli olarak kullanılır.</small>
+                  </div>
                   <label class="actAddMediaBtn" :class="{ disabled: activityModal.uploadingMedia }">
                     {{
                       activityModal.uploadingMedia
@@ -1427,7 +1399,7 @@
 
                 <!-- Live Upload Progress Bar -->
                 <div
-                  v-if="activityModal.uploadingBanner || activityModal.uploadingMedia"
+                  v-if="activityModal.uploadingMedia"
                   class="actUploadProgressBox"
                 >
                   <div class="actUploadProgressMeta">
@@ -1468,14 +1440,23 @@
                         :alt="mItem.caption || 'Aktivite medyası'"
                         class="actMediaPreview"
                       />
-                      <span class="actMediaTypeTag">
-                        {{ mItem.type === 'video' ? '🎬 Video' : '📷 Foto' }}
+                      <button
+                        v-if="mItem.type === 'image'"
+                        type="button"
+                        :class="['actMediaTypeTag', 'actCoverBtn', { 'is-cover': activityModal.bannerImage === mItem.url }]"
+                        :title="activityModal.bannerImage === mItem.url ? 'Kapak görseli' : 'Kapak görseli yap'"
+                        @click="activityModal.bannerImage = mItem.url"
+                      >
+                        {{ activityModal.bannerImage === mItem.url ? '⭐ Kapak' : 'Kapak yap' }}
+                      </button>
+                      <span v-else class="actMediaTypeTag">
+                        🎬 Video
                       </span>
                       <button
                         type="button"
                         class="actMediaRemoveBtn"
                         title="Kaldır"
-                        @click="activityModal.media.splice(mIdx, 1)"
+                        @click="removeActivityMedia(mIdx)"
                       >
                         ✕
                       </button>
@@ -2888,17 +2869,32 @@ function openActivityModal(idx: number) {
   if (idx >= 0) {
     const platName = content.value.activityPlatforms[idx] || ''
     const detail = content.value.activityPlatformDetails?.[platName]
+    const existingMedia: ActivityMediaItem[] = Array.isArray(detail?.media)
+      ? detail!.media.map((m) => ({ ...m }))
+      : []
+
+    // Seed legacy bannerImage into the unified media list if not already present
+    if (detail?.bannerImage && !existingMedia.some((m) => m.url === detail.bannerImage)) {
+      existingMedia.unshift({
+        type: 'image',
+        url: detail.bannerImage,
+        caption: ''
+      })
+    }
+
+    const firstImg = existingMedia.find((m) => m.type === 'image')?.url || ''
+
     activityModal.value = {
       isOpen: true,
       editIndex: idx,
       originalName: platName,
       name: platName,
       description: detail?.description || '',
-      bannerImage: detail?.bannerImage || '',
+      bannerImage: detail?.bannerImage || firstImg,
       bannerAlt: detail?.bannerAlt || '',
       linkHref: detail?.linkHref || '',
       linkText: detail?.linkText || '',
-      media: Array.isArray(detail?.media) ? detail!.media.map((m) => ({ ...m })) : [],
+      media: existingMedia,
       uploadingBanner: false,
       uploadingMedia: false,
       uploadProgressText: '',
@@ -2927,6 +2923,15 @@ function openActivityModal(idx: number) {
       uploadStatusText: '',
       error: ''
     }
+  }
+}
+
+function removeActivityMedia(mIdx: number) {
+  const removed = activityModal.value.media[mIdx]
+  activityModal.value.media.splice(mIdx, 1)
+  if (removed && activityModal.value.bannerImage === removed.url) {
+    const nextImg = activityModal.value.media.find((m) => m.type === 'image')
+    activityModal.value.bannerImage = nextImg ? nextImg.url : ''
   }
 }
 
@@ -2998,6 +3003,9 @@ async function handleActivityMediaUpload(e: Event) {
           url: res.href,
           caption: ''
         })
+        if (!isVideo && !activityModal.value.bannerImage) {
+          activityModal.value.bannerImage = res.href
+        }
       }
     }
   } catch (err: any) {
@@ -5093,6 +5101,24 @@ input:focus, textarea:focus, select:focus {
   font-size: 0.82rem;
   font-weight: 700;
   color: #cbd5e1;
+  display: block;
+}
+
+.actModalSubHint {
+  display: block;
+  font-size: 0.74rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.actCoverBtn {
+  border: 0;
+  cursor: pointer;
+}
+
+.actCoverBtn.is-cover {
+  background: rgba(245, 158, 11, 0.92);
+  color: #0d0d12;
 }
 
 .actGalleryHeader {
