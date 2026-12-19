@@ -29,6 +29,12 @@ export interface BookItem {
   href: string
 }
 
+export interface ActivityMediaItem {
+  type: 'image' | 'video'
+  url: string
+  caption?: string
+}
+
 export interface ActivityPlatformItem {
   name: string
   bannerImage?: string
@@ -36,6 +42,7 @@ export interface ActivityPlatformItem {
   linkHref?: string
   linkText?: string
   description?: string
+  media?: ActivityMediaItem[]
 }
 
 export interface CityStop {

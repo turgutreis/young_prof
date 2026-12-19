@@ -237,8 +237,37 @@
           <button type="button" @click="topicSearchQuery = ''">Aramayı temizle</button>
         </div>
 
+        <!-- Content Skeleton while loading initial data -->
+        <div v-if="showContentSkeleton" class="appleCurriculumSplit" aria-busy="true">
+          <div class="appleTopicMasterCard">
+            <div class="appleMasterHeader">
+              <span class="skelShimmer skelLine" style="width: 110px; height: 14px;"></span>
+              <span class="skelShimmer skelLine" style="width: 50px; height: 12px;"></span>
+            </div>
+            <div class="appleMasterListBody">
+              <div v-for="n in 8" :key="`skel-t-${n}`" class="appleSkelRow">
+                <span class="skelShimmer skelBox" style="width: 32px; height: 26px; border-radius: 8px;"></span>
+                <span class="skelShimmer skelLine" :style="{ width: `${55 + (n % 3) * 14}%`, height: '14px' }"></span>
+                <span class="skelShimmer skelBox" style="width: 48px; height: 20px; border-radius: 9999px;"></span>
+              </div>
+            </div>
+          </div>
+          <aside class="appleTopicDetailPane">
+            <div class="appleDetailHeader">
+              <div class="appleDetailMetaRow">
+                <span class="skelShimmer skelBox" style="width: 36px; height: 26px; border-radius: 8px;"></span>
+                <span class="skelShimmer skelLine" style="width: 90px; height: 14px;"></span>
+              </div>
+              <span class="skelShimmer skelLine" style="width: 70%; height: 28px;"></span>
+            </div>
+            <div class="appleDetailPdfList">
+              <div v-for="n in 4" :key="`skel-p-${n}`" class="skelShimmer appleSkelPdfBar"></div>
+            </div>
+          </aside>
+        </div>
+
         <!-- Adaptive Master-Detail Split View (Desktop Split / Mobile Clean Accordion) -->
-        <div v-if="displayedTopics.length" class="appleCurriculumSplit">
+        <div v-else-if="displayedTopics.length" class="appleCurriculumSplit">
           <!-- Left Column: Compact Topic List -->
           <div class="appleTopicMasterCard">
             <div class="appleMasterHeader">
@@ -493,7 +522,18 @@
           </div>
         </div>
 
-        <div v-if="filteredBooks.length" class="appleBookGrid">
+        <!-- Book Skeleton Grid while loading -->
+        <div v-if="showContentSkeleton" class="appleBookGrid" aria-busy="true">
+          <div v-for="n in 10" :key="`skel-b-${n}`" class="appleBookCard">
+            <div class="appleBookCoverFrame skelShimmer"></div>
+            <div class="appleBookMeta" style="display: flex; flex-direction: column; gap: 6px;">
+              <span class="skelShimmer skelLine" style="width: 85%; height: 14px;"></span>
+              <span class="skelShimmer skelLine" style="width: 55%; height: 12px;"></span>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="filteredBooks.length" class="appleBookGrid">
           <a
             v-for="book in filteredBooks"
             :key="`${book.title}-${book.href}`"
@@ -503,7 +543,7 @@
             class="appleBookCard"
           >
             <div class="appleBookCoverFrame">
-              <img :src="book.cover || '/og.png'" :alt="`${book.title} kitap kapağı`" loading="lazy" />
+              <SkeletonImage :src="book.cover || '/og.png'" :alt="`${book.title} kitap kapağı`" loading="lazy" />
               <span class="appleBookOpenBadge">İncele ↗</span>
             </div>
             <div class="appleBookMeta">
@@ -538,7 +578,19 @@
           </div>
         </div>
 
-        <div class="appleActivityGrid">
+        <div v-if="showContentSkeleton" class="appleActivityGrid" aria-busy="true">
+          <div v-for="n in 4" :key="`skel-a-${n}`" class="appleActivityCard">
+            <div class="appleActivityTop">
+              <span class="skelShimmer skelBox" style="width: 34px; height: 24px; border-radius: 8px;"></span>
+              <span class="skelShimmer skelBox" style="width: 56px; height: 22px; border-radius: 9999px;"></span>
+            </div>
+            <div class="appleActivityThumb skelShimmer"></div>
+            <span class="skelShimmer skelLine" style="width: 72%; height: 18px;"></span>
+            <span class="skelShimmer skelLine" style="width: 90%; height: 13px;"></span>
+          </div>
+        </div>
+
+        <div v-else class="appleActivityGrid">
           <button
             v-for="(platform, index) in platformsList"
             :key="platform"
@@ -556,9 +608,10 @@
             </div>
 
             <div v-if="platformDetails[platform]?.bannerImage" class="appleActivityThumb">
-              <img
+              <SkeletonImage
                 :src="platformDetails[platform].bannerImage"
                 :alt="platformDetails[platform].bannerAlt || platform"
+                loading="lazy"
               />
             </div>
 
@@ -575,7 +628,15 @@
             </p>
 
             <div class="appleActivityFooter">
-              <span>{{ platformDetails[platform] ? 'Detayları görüntüle' : 'Bilgi hazırlanıyor' }}</span>
+              <span>
+                {{
+                  platformDetails[platform]?.media?.length
+                    ? `${platformDetails[platform].media.length} medya · Detayları gör`
+                    : platformDetails[platform]
+                      ? 'Detayları görüntüle'
+                      : 'Bilgi hazırlanıyor'
+                }}
+              </span>
               <span class="appleActivityArrow">{{ platformDetails[platform] ? '→' : '·' }}</span>
             </div>
           </button>
@@ -594,7 +655,11 @@
             </div>
           </div>
 
-          <div v-if="cityTrips.length" class="appleTripGrid">
+          <div v-if="showContentSkeleton" class="appleTripGrid" aria-busy="true">
+            <div v-for="n in 2" :key="`skel-trip-${n}`" class="appleTripCard skelShimmer"></div>
+          </div>
+
+          <div v-else-if="cityTrips.length" class="appleTripGrid">
             <button
               v-for="trip in cityTrips"
               :key="trip.id"
@@ -602,7 +667,7 @@
               class="appleTripCard"
               @click="openTripGuide(trip)"
             >
-              <img :src="trip.coverImage || '/og.png'" :alt="trip.coverAlt || trip.name" />
+              <SkeletonImage :src="trip.coverImage || '/og.png'" :alt="trip.coverAlt || trip.name" loading="lazy" />
               <div class="appleTripGradient"></div>
               <div class="appleTripOverlay">
                 <div class="appleTripTopRow">
@@ -634,7 +699,12 @@
           </button>
 
           <div class="appleTripHero">
-            <img :src="selectedTrip.coverImage || '/og.png'" :alt="selectedTrip.coverAlt || selectedTrip.name" />
+            <SkeletonImage
+              :src="selectedTrip.coverImage || '/og.png'"
+              :alt="selectedTrip.coverAlt || selectedTrip.name"
+              loading="eager"
+              class="appleTripHeroBg"
+            />
             <div class="appleTripHeroOverlay">
               <div>
                 <span class="appleTripCountry">{{ selectedTrip.country || 'GEZİ PLANI' }}</span>
@@ -851,11 +921,11 @@
     </footer>
 
     <!-- Activity Platform Detail Modal -->
-    <v-dialog v-model="platformModalOpen" max-width="640px">
+    <v-dialog v-model="platformModalOpen" max-width="760px" scrollable>
       <v-card v-if="activePlatformName" class="appleDialogCard" rounded="xl">
         <div class="appleDialogHeader">
           <div>
-            <span class="appleEyebrowText">ALT PLATFORM</span>
+            <span class="appleEyebrowText">AKTİVİTE</span>
             <h3>{{ activePlatformName }}</h3>
           </div>
           <v-btn icon="mdi-close" variant="tonal" size="small" rounded="circle" @click="platformModalOpen = false" />
@@ -872,6 +942,40 @@
             <p v-if="activePlatformDetail.description" class="appleDialogDesc">
               {{ activePlatformDetail.description }}
             </p>
+
+            <!-- Photo & Video Gallery -->
+            <div v-if="activePlatformDetail.media && activePlatformDetail.media.length" class="appleMediaGallery">
+              <h4 class="appleMediaGalleryTitle">Fotoğraf ve Videolar</h4>
+              <div class="appleMediaGalleryGrid">
+                <figure
+                  v-for="(item, mIdx) in activePlatformDetail.media"
+                  :key="`${item.url}-${mIdx}`"
+                  class="appleMediaGalleryItem"
+                >
+                  <video
+                    v-if="item.type === 'video'"
+                    :src="item.url"
+                    controls
+                    playsinline
+                    preload="metadata"
+                    class="appleMediaEl"
+                  ></video>
+                  <a v-else :href="item.url" target="_blank" rel="noreferrer" class="appleMediaImgLink">
+                    <div class="appleMediaEl">
+                      <SkeletonImage
+                        :src="item.url"
+                        :alt="item.caption || activePlatformName"
+                        loading="lazy"
+                      />
+                    </div>
+                  </a>
+                  <figcaption v-if="item.caption" class="appleMediaCaption">
+                    {{ item.caption }}
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
             <a
               v-if="activePlatformDetail.linkHref"
               :href="activePlatformDetail.linkHref"
@@ -936,7 +1040,8 @@ useSeoMeta({
 })
 
 // Dynamic Content fetch from R2 with local fallback
-const { data: remoteContent } = await useFetch<SiteContent>('/api/content')
+const { data: remoteContent, pending: contentPending } = await useFetch<SiteContent>('/api/content')
+const showContentSkeleton = computed(() => contentPending.value && !remoteContent.value)
 const fallbackContent = getInitialSiteContent()
 
 const content = computed<SiteContent>(() => remoteContent.value || fallbackContent)

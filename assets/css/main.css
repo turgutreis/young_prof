@@ -1389,6 +1389,49 @@ textarea {
   border-radius: 9999px;
 }
 
+.appleMediaGallery {
+  margin: 0 0 20px;
+}
+
+.appleMediaGalleryTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--apple-ink);
+}
+
+.appleMediaGalleryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+
+.appleMediaGalleryItem {
+  margin: 0;
+  background: var(--apple-bg);
+  border: 1px solid var(--apple-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.appleMediaImgLink {
+  display: block;
+}
+
+.appleMediaEl {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  background: #000;
+}
+
+.appleMediaCaption {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--apple-muted);
+}
+
 /* =========================================================
    8. Tab 4: Gezi Rehberi (Apple Maps Guides Style)
    ========================================================= */
@@ -2157,4 +2200,74 @@ textarea {
   .appleTripHeroOverlay {
     padding: 20px;
   }
+}
+
+/* =========================================================
+   13. Apple Shimmer Skeleton Loaders
+   ========================================================= */
+@keyframes appleShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skelShimmer {
+  background: linear-gradient(90deg, #e9e9ee 25%, #f5f5f7 50%, #e9e9ee 75%);
+  background-size: 200% 100%;
+  animation: appleShimmer 1.35s ease-in-out infinite;
+}
+
+.skelLine {
+  display: block;
+  border-radius: 6px;
+}
+
+.skelBox {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.appleSkelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.appleSkelRow:last-child {
+  border-bottom: 0;
+}
+
+.appleSkelPdfBar {
+  height: 50px;
+  border-radius: 14px;
+}
+
+.appleTripHero .appleTripHeroBg {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.appleTripCard > .skelImgWrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.appleTripCard:hover .skelImgEl {
+  transform: scale(1.04);
+  transition: transform 0.45s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.35s ease;
+}
+
+.appleTripHeroOverlay {
+  z-index: 2;
 }
