@@ -575,7 +575,15 @@
             </p>
 
             <div class="appleActivityFooter">
-              <span>{{ platformDetails[platform] ? 'Detayları görüntüle' : 'Bilgi hazırlanıyor' }}</span>
+              <span>
+                {{
+                  platformDetails[platform]?.media?.length
+                    ? `${platformDetails[platform].media.length} medya · Detayları gör`
+                    : platformDetails[platform]
+                      ? 'Detayları görüntüle'
+                      : 'Bilgi hazırlanıyor'
+                }}
+              </span>
               <span class="appleActivityArrow">{{ platformDetails[platform] ? '→' : '·' }}</span>
             </div>
           </button>
@@ -851,11 +859,11 @@
     </footer>
 
     <!-- Activity Platform Detail Modal -->
-    <v-dialog v-model="platformModalOpen" max-width="640px">
+    <v-dialog v-model="platformModalOpen" max-width="760px" scrollable>
       <v-card v-if="activePlatformName" class="appleDialogCard" rounded="xl">
         <div class="appleDialogHeader">
           <div>
-            <span class="appleEyebrowText">ALT PLATFORM</span>
+            <span class="appleEyebrowText">AKTİVİTE</span>
             <h3>{{ activePlatformName }}</h3>
           </div>
           <v-btn icon="mdi-close" variant="tonal" size="small" rounded="circle" @click="platformModalOpen = false" />
@@ -872,6 +880,39 @@
             <p v-if="activePlatformDetail.description" class="appleDialogDesc">
               {{ activePlatformDetail.description }}
             </p>
+
+            <!-- Photo & Video Gallery -->
+            <div v-if="activePlatformDetail.media && activePlatformDetail.media.length" class="appleMediaGallery">
+              <h4 class="appleMediaGalleryTitle">Fotoğraf ve Videolar</h4>
+              <div class="appleMediaGalleryGrid">
+                <figure
+                  v-for="(item, mIdx) in activePlatformDetail.media"
+                  :key="`${item.url}-${mIdx}`"
+                  class="appleMediaGalleryItem"
+                >
+                  <video
+                    v-if="item.type === 'video'"
+                    :src="item.url"
+                    controls
+                    playsinline
+                    preload="metadata"
+                    class="appleMediaEl"
+                  ></video>
+                  <a v-else :href="item.url" target="_blank" rel="noreferrer" class="appleMediaImgLink">
+                    <img
+                      :src="item.url"
+                      :alt="item.caption || activePlatformName"
+                      class="appleMediaEl"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption v-if="item.caption" class="appleMediaCaption">
+                    {{ item.caption }}
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
             <a
               v-if="activePlatformDetail.linkHref"
               :href="activePlatformDetail.linkHref"

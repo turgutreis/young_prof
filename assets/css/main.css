@@ -1389,6 +1389,49 @@ textarea {
   border-radius: 9999px;
 }
 
+.appleMediaGallery {
+  margin: 0 0 20px;
+}
+
+.appleMediaGalleryTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--apple-ink);
+}
+
+.appleMediaGalleryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+
+.appleMediaGalleryItem {
+  margin: 0;
+  background: var(--apple-bg);
+  border: 1px solid var(--apple-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.appleMediaImgLink {
+  display: block;
+}
+
+.appleMediaEl {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  background: #000;
+}
+
+.appleMediaCaption {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--apple-muted);
+}
+
 /* =========================================================
    8. Tab 4: Gezi Rehberi (Apple Maps Guides Style)
    ========================================================= */

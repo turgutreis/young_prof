@@ -620,62 +620,107 @@
             </div>
           </section>
 
-          <!-- TAB 4: AKTİVİTELER & PLATFORMLAR -->
+          <!-- TAB 4: AKTİVİTELER -->
           <section v-else-if="activeTab === 'activities'" class="editorSection">
             <div class="sectionHeader">
               <div>
-                <h2>👥 Gençlik Platformları ve Seminerler</h2>
-                <p>Platform isimlerini ve özel seminer afişlerini yönetin.</p>
+                <h2>👥 Aktiviteler</h2>
+                <p>Aktiviteleri tablo görünümünde yönetin; fotoğraf, video ve kayıt linkleri ekleyin.</p>
               </div>
-              <button class="addBtn" @click="addNewPlatform">
-                ＋ Yeni Platform Ekle
+              <button class="addBtn" @click="openActivityModal(-1)">
+                ＋ Yeni Aktivite Ekle
               </button>
             </div>
 
-            <div class="platformsEditorList">
-              <div
-                v-for="(plat, pIdx) in content.activityPlatforms"
-                :key="pIdx"
-                class="platformEditorItem"
-              >
-                <div class="platformItemRow">
-                  <b>{{ String(pIdx + 1).padStart(2, '0') }}</b>
-                  <input v-model="content.activityPlatforms[pIdx]" type="text" class="platNameInput" />
-                  <button class="deleteBtn" @click="confirmDeletePlatform(pIdx)">
-                    🗑
-                  </button>
-                </div>
-
-                <!-- Special detail for this platform if exists -->
-                <div class="platformDetailBox" v-if="content.activityPlatformDetails[plat]">
-                  <h4>Özel Afiş / Kayıt Bilgisi ({{ plat }})</h4>
-                  <div class="formGrid">
-                    <div class="formGroup">
-                      <label>Afiş Görseli</label>
-                      <div class="bannerUploadRow">
+            <div class="actTableWrap">
+              <table class="actTable">
+                <thead>
+                  <tr>
+                    <th style="width: 56px;">#</th>
+                    <th>Aktivite Adı</th>
+                    <th style="width: 190px;">Medya</th>
+                    <th>Bağlantı</th>
+                    <th style="width: 150px; text-align: right;">İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(plat, pIdx) in content.activityPlatforms" :key="`${plat}-${pIdx}`">
+                    <td>
+                      <span class="actNumBadge">{{ String(pIdx + 1).padStart(2, '0') }}</span>
+                    </td>
+                    <td>
+                      <div class="actNameCell">
                         <img
-                          v-if="content.activityPlatformDetails[plat].bannerImage"
+                          v-if="content.activityPlatformDetails[plat]?.bannerImage"
                           :src="content.activityPlatformDetails[plat].bannerImage"
-                          class="miniBannerPreview"
+                          :alt="plat"
+                          class="actTableThumb"
                         />
-                        <label class="miniUploadBtn">
-                          📷 Afiş Seç & Yükle
-                          <input
-                            type="file"
-                            accept="image/*"
-                            @change="(e) => handlePlatformBannerUpload(e, plat)"
-                            style="display: none;"
-                          />
-                        </label>
+                        <div>
+                          <strong>{{ plat }}</strong>
+                          <small v-if="content.activityPlatformDetails[plat]?.description" class="actDescPreview">
+                            {{ content.activityPlatformDetails[plat].description }}
+                          </small>
+                        </div>
                       </div>
-                    </div>
-                    <div class="formGroup">
-                      <label>Kayıt Linki</label>
-                      <input v-model="content.activityPlatformDetails[plat].linkHref" type="text" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+                    </td>
+                    <td>
+                      <div class="actMediaBadges">
+                        <span
+                          v-if="getActivityMediaCounts(plat).images > 0"
+                          class="actChip actChipImg"
+                        >
+                          📷 {{ getActivityMediaCounts(plat).images }}
+                        </span>
+                        <span
+                          v-if="getActivityMediaCounts(plat).videos > 0"
+                          class="actChip actChipVid"
+                        >
+                          🎬 {{ getActivityMediaCounts(plat).videos }}
+                        </span>
+                        <span
+                          v-if="!content.activityPlatformDetails[plat]?.bannerImage && getActivityMediaCounts(plat).images === 0 && getActivityMediaCounts(plat).videos === 0"
+                          class="actChipEmpty"
+                        >
+                          Medya yok
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <a
+                        v-if="content.activityPlatformDetails[plat]?.linkHref"
+                        :href="content.activityPlatformDetails[plat].linkHref"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="actLinkAnchor"
+                      >
+                        {{ content.activityPlatformDetails[plat].linkHref }}
+                      </a>
+                      <span v-else class="actChipEmpty">—</span>
+                    </td>
+                    <td>
+                      <div class="actRowActions">
+                        <button
+                          type="button"
+                          class="actEditBtn"
+                          title="Düzenle"
+                          @click="openActivityModal(pIdx)"
+                        >
+                          ✏️ Düzenle
+                        </button>
+                        <button
+                          type="button"
+                          class="deleteBtn"
+                          title="Sil"
+                          @click="confirmDeletePlatform(pIdx)"
+                        >
+                          🗑
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </section>
 
@@ -1261,13 +1306,211 @@
           </v-card-actions>
         </v-card>
       </v-dialog>
+
+      <!-- ADD / EDIT ACTIVITY MODAL (Images, Videos, Link) -->
+      <v-dialog
+        v-model="activityModal.isOpen"
+        max-width="720px"
+        transition="dialog-top-transition"
+        class="confirmDeleteModal"
+      >
+        <v-card class="confirmCard" theme="dark">
+          <div class="confirmCardHeader">
+            <div class="confirmIconWrapper addBookIconWrapper">
+              <span class="confirmIcon">👥</span>
+            </div>
+            <div class="confirmHeaderInfo">
+              <h3 class="confirmTitle">
+                {{ activityModal.editIndex >= 0 ? 'Aktiviteyi Düzenle' : 'Yeni Aktivite Ekle' }}
+              </h3>
+              <p class="confirmSubtitle">Aktivite bilgilerini, afişi, fotoğraf/video galerisini ve kayıt linkini düzenleyin.</p>
+            </div>
+          </div>
+
+          <form @submit.prevent="saveActivityModal">
+            <v-card-text class="confirmCardBody actModalBody">
+              <div class="formGrid">
+                <div class="formGroup">
+                  <label for="act-name">Aktivite Adı *</label>
+                  <input
+                    id="act-name"
+                    v-model="activityModal.name"
+                    type="text"
+                    placeholder="Örn: Genç Aile Semineri"
+                    required
+                  />
+                </div>
+                <div class="formGroup">
+                  <label for="act-link-text">Buton Metni (Opsiyonel)</label>
+                  <input
+                    id="act-link-text"
+                    v-model="activityModal.linkText"
+                    type="text"
+                    placeholder="Örn: Detayları görüntüle ↗"
+                  />
+                </div>
+              </div>
+
+              <div class="formGroup fullWidth">
+                <label for="act-link">Kayıt / Detay Linki (Opsiyonel)</label>
+                <input
+                  id="act-link"
+                  v-model="activityModal.linkHref"
+                  type="url"
+                  placeholder="https://..."
+                />
+              </div>
+
+              <div class="formGroup fullWidth">
+                <label for="act-desc">Açıklama (Opsiyonel)</label>
+                <textarea
+                  id="act-desc"
+                  v-model="activityModal.description"
+                  rows="3"
+                  placeholder="Aktivite hakkında kısa açıklama..."
+                ></textarea>
+              </div>
+
+              <!-- Main Banner Image -->
+              <div class="actModalSection">
+                <label class="actModalSectionLabel">Ana Afiş / Kapak Görseli</label>
+                <div class="annImageRow">
+                  <img
+                    v-if="activityModal.bannerImage"
+                    :src="activityModal.bannerImage"
+                    alt="Afiş önizleme"
+                    class="miniBannerPreview"
+                  />
+                  <label class="uploadCoverLabel" :class="{ disabled: activityModal.uploadingBanner }">
+                    {{ activityModal.uploadingBanner ? '⏳ Yükleniyor...' : '📷 Afiş Seç & Yükle' }}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style="display: none;"
+                      :disabled="activityModal.uploadingBanner"
+                      @change="handleActivityModalBannerUpload"
+                    />
+                  </label>
+                  <button
+                    v-if="activityModal.bannerImage"
+                    type="button"
+                    class="deleteBtn"
+                    @click="activityModal.bannerImage = ''"
+                  >
+                    ✕ Kaldır
+                  </button>
+                </div>
+              </div>
+
+              <!-- Media Gallery (Multiple Images & Videos) -->
+              <div class="actModalSection">
+                <div class="actGalleryHeader">
+                  <label class="actModalSectionLabel">
+                    Fotoğraf & Video Galerisi ({{ activityModal.media.length }})
+                  </label>
+                  <label class="actAddMediaBtn" :class="{ disabled: activityModal.uploadingMedia }">
+                    {{
+                      activityModal.uploadingMedia
+                        ? `⏳ Yükleniyor (${activityModal.uploadProgressText})`
+                        : '＋ Fotoğraf / Video Yükle'
+                    }}
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      multiple
+                      style="display: none;"
+                      :disabled="activityModal.uploadingMedia"
+                      @change="handleActivityMediaUpload"
+                    />
+                  </label>
+                </div>
+
+                <div v-if="activityModal.media.length" class="actMediaGrid">
+                  <div
+                    v-for="(mItem, mIdx) in activityModal.media"
+                    :key="`${mItem.url}-${mIdx}`"
+                    class="actMediaCard"
+                  >
+                    <div class="actMediaPreviewWrap">
+                      <video
+                        v-if="mItem.type === 'video'"
+                        :src="mItem.url"
+                        muted
+                        playsinline
+                        preload="metadata"
+                        class="actMediaPreview"
+                      ></video>
+                      <img
+                        v-else
+                        :src="mItem.url"
+                        :alt="mItem.caption || 'Aktivite medyası'"
+                        class="actMediaPreview"
+                      />
+                      <span class="actMediaTypeTag">
+                        {{ mItem.type === 'video' ? '🎬 Video' : '📷 Foto' }}
+                      </span>
+                      <button
+                        type="button"
+                        class="actMediaRemoveBtn"
+                        title="Kaldır"
+                        @click="activityModal.media.splice(mIdx, 1)"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <input
+                      v-model="mItem.caption"
+                      type="text"
+                      placeholder="Kısa başlık (opsiyonel)"
+                      class="actMediaCaptionInput"
+                    />
+                  </div>
+                </div>
+                <p v-else class="actMediaEmptyHint">
+                  Henüz fotoğraf veya video eklenmedi. Yukarıdaki butonla birden fazla dosya seçebilirsiniz.
+                </p>
+              </div>
+
+              <div v-if="activityModal.error" class="errorAlert">
+                {{ activityModal.error }}
+              </div>
+            </v-card-text>
+
+            <v-card-actions class="confirmCardActions">
+              <v-spacer />
+              <button
+                type="button"
+                class="confirmBtn cancelBtn"
+                :disabled="activityModal.uploadingBanner || activityModal.uploadingMedia"
+                @click="activityModal.isOpen = false"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="submit"
+                class="confirmBtn primarySubmitBtn"
+                :disabled="activityModal.uploadingBanner || activityModal.uploadingMedia"
+              >
+                {{ activityModal.editIndex >= 0 ? '✓ Değişiklikleri Uygula' : '＋ Aktiviteyi Ekle' }}
+              </button>
+            </v-card-actions>
+          </form>
+        </v-card>
+      </v-dialog>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import type { SiteContent, CurriculumTopic, CurriculumFile, CityGuide, CityStop } from '~/types'
+import type {
+  SiteContent,
+  CurriculumTopic,
+  CurriculumFile,
+  CityGuide,
+  CityStop,
+  ActivityMediaItem
+} from '~/types'
 import { getInitialSiteContent } from '~/data/initial-content'
 import { ensureAnnouncementsList, type AnnouncementData } from '~/data/announcements'
 import { curriculumSteps } from '~/data/curriculum'
@@ -1286,7 +1529,7 @@ const tabs = [
   { id: 'curriculum', title: 'Müfredat & Dosyalar', icon: '🎓' },
   { id: 'news', title: 'Duyurular & Buluşmalar', icon: '📢' },
   { id: 'books', title: 'Kütüphane & Leseplan', icon: '📚' },
-  { id: 'activities', title: 'Gençlik Platformları', icon: '👥' },
+  { id: 'activities', title: 'Aktiviteler', icon: '👥' },
   { id: 'routes', title: 'Gezi Güzergâhları', icon: '🗺️' }
 ]
 
@@ -2533,31 +2776,171 @@ async function handleBookCoverUpload(e: Event, bIdx: number) {
   }
 }
 
-function addNewPlatform() {
-  content.value.activityPlatforms.push('Yeni Gençlik Platformu')
+// Aktiviteler Table & Modal Actions
+const activityModal = ref({
+  isOpen: false,
+  editIndex: -1,
+  originalName: '',
+  name: '',
+  description: '',
+  bannerImage: '',
+  bannerAlt: '',
+  linkHref: '',
+  linkText: '',
+  media: [] as ActivityMediaItem[],
+  uploadingBanner: false,
+  uploadingMedia: false,
+  uploadProgressText: '',
+  error: ''
+})
+
+function getActivityMediaCounts(plat: string) {
+  const detail = content.value.activityPlatformDetails?.[plat]
+  const media = detail?.media || []
+  const images = media.filter((m) => m.type === 'image').length
+  const videos = media.filter((m) => m.type === 'video').length
+  return { images, videos }
 }
 
-async function handlePlatformBannerUpload(e: Event, plat: string) {
+function openActivityModal(idx: number) {
+  if (idx >= 0) {
+    const platName = content.value.activityPlatforms[idx] || ''
+    const detail = content.value.activityPlatformDetails?.[platName]
+    activityModal.value = {
+      isOpen: true,
+      editIndex: idx,
+      originalName: platName,
+      name: platName,
+      description: detail?.description || '',
+      bannerImage: detail?.bannerImage || '',
+      bannerAlt: detail?.bannerAlt || '',
+      linkHref: detail?.linkHref || '',
+      linkText: detail?.linkText || '',
+      media: Array.isArray(detail?.media) ? detail!.media.map((m) => ({ ...m })) : [],
+      uploadingBanner: false,
+      uploadingMedia: false,
+      uploadProgressText: '',
+      error: ''
+    }
+  } else {
+    activityModal.value = {
+      isOpen: true,
+      editIndex: -1,
+      originalName: '',
+      name: '',
+      description: '',
+      bannerImage: '',
+      bannerAlt: '',
+      linkHref: '',
+      linkText: 'Detayları görüntüle ↗',
+      media: [],
+      uploadingBanner: false,
+      uploadingMedia: false,
+      uploadProgressText: '',
+      error: ''
+    }
+  }
+}
+
+async function handleActivityModalBannerUpload(e: Event) {
   const target = e.target as HTMLInputElement
   if (!target.files || !target.files[0]) return
-
   const file = target.files[0]
 
+  activityModal.value.uploadingBanner = true
+  activityModal.value.error = ''
   try {
     const res = await uploadFileToR2Client(file, 'flyers')
-    if (res.success) {
-      if (!content.value.activityPlatformDetails[plat]) {
-        content.value.activityPlatformDetails[plat] = { name: plat, bannerImage: res.href }
-      } else {
-        content.value.activityPlatformDetails[plat].bannerImage = res.href
-      }
-      feedbackType.value = 'success'
-      feedbackMsg.value = 'Afiş görseli güncellendi!'
-      setTimeout(() => { feedbackMsg.value = '' }, 3000)
+    if (res.success && res.href) {
+      activityModal.value.bannerImage = res.href
     }
   } catch (err: any) {
-    alert('Afiş yüklenemedi: ' + (err.data?.statusMessage || err.message))
+    activityModal.value.error = 'Afiş yüklenemedi: ' + (err.data?.statusMessage || err.message)
+  } finally {
+    activityModal.value.uploadingBanner = false
+    target.value = ''
   }
+}
+
+async function handleActivityMediaUpload(e: Event) {
+  const target = e.target as HTMLInputElement
+  if (!target.files || !target.files.length) return
+
+  const files = Array.from(target.files)
+  activityModal.value.uploadingMedia = true
+  activityModal.value.error = ''
+
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      activityModal.value.uploadProgressText = `${i + 1}/${files.length}`
+      const isVideo = file.type.startsWith('video/')
+      const res = await uploadFileToR2Client(file, 'activities')
+      if (res.success && res.href) {
+        activityModal.value.media.push({
+          type: isVideo ? 'video' : 'image',
+          url: res.href,
+          caption: ''
+        })
+      }
+    }
+  } catch (err: any) {
+    activityModal.value.error = 'Medya yüklenemedi: ' + (err.data?.statusMessage || err.message)
+  } finally {
+    activityModal.value.uploadingMedia = false
+    activityModal.value.uploadProgressText = ''
+    target.value = ''
+  }
+}
+
+function saveActivityModal() {
+  const trimmedName = activityModal.value.name.trim()
+  if (!trimmedName) {
+    activityModal.value.error = 'Lütfen aktivite adını girin.'
+    return
+  }
+
+  if (!content.value.activityPlatformDetails) {
+    content.value.activityPlatformDetails = {}
+  }
+
+  const editIdx = activityModal.value.editIndex
+  const oldName = activityModal.value.originalName
+
+  if (editIdx >= 0) {
+    content.value.activityPlatforms[editIdx] = trimmedName
+    if (oldName && oldName !== trimmedName && content.value.activityPlatformDetails[oldName]) {
+      delete content.value.activityPlatformDetails[oldName]
+    }
+  } else {
+    content.value.activityPlatforms.push(trimmedName)
+  }
+
+  const hasDetail =
+    activityModal.value.bannerImage ||
+    activityModal.value.description.trim() ||
+    activityModal.value.linkHref.trim() ||
+    activityModal.value.media.length > 0
+
+  if (hasDetail) {
+    content.value.activityPlatformDetails[trimmedName] = {
+      name: trimmedName,
+      bannerImage: activityModal.value.bannerImage || undefined,
+      bannerAlt: activityModal.value.bannerAlt || `${trimmedName} afişi`,
+      description: activityModal.value.description.trim() || undefined,
+      linkHref: activityModal.value.linkHref.trim() || undefined,
+      linkText: activityModal.value.linkText.trim() || undefined,
+      media: activityModal.value.media.length ? activityModal.value.media : undefined
+    }
+  }
+
+  activityModal.value.isOpen = false
+  feedbackType.value = 'success'
+  feedbackMsg.value =
+    editIdx >= 0
+      ? `"${trimmedName}" güncellendi. Kalıcı olması için "Değişiklikleri Kaydet" butonuna tıklayın.`
+      : `"${trimmedName}" eklendi. Kalıcı olması için "Değişiklikleri Kaydet" butonuna tıklayın.`
+  setTimeout(() => { feedbackMsg.value = '' }, 4000)
 }
 </script>
 
@@ -4423,5 +4806,269 @@ input:focus, textarea:focus, select:focus {
   align-items: center;
   gap: 0.85rem;
   flex-wrap: wrap;
+}
+
+/* Aktiviteler Table & Media Modal */
+.actTableWrap {
+  background: #14141c;
+  border: 1px solid #262636;
+  border-radius: 14px;
+  overflow-x: auto;
+}
+
+.actTable {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+
+.actTable th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #262636;
+  background: #0f0f15;
+}
+
+.actTable td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #20202e;
+  vertical-align: middle;
+  font-size: 0.9rem;
+}
+
+.actTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.actTable tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.actNumBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 26px;
+  border-radius: 7px;
+  background: #1f1f2e;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.actNameCell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.actTableThumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #2e2e3e;
+  flex-shrink: 0;
+}
+
+.actDescPreview {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.actMediaBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.actChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+}
+
+.actChipImg {
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+}
+
+.actChipVid {
+  background: rgba(168, 85, 247, 0.16);
+  color: #d8b4fe;
+}
+
+.actChipEmpty {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.actLinkAnchor {
+  color: #38bdf8;
+  font-size: 0.8rem;
+  display: inline-block;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+}
+
+.actLinkAnchor:hover {
+  text-decoration: underline;
+}
+
+.actRowActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.actEditBtn {
+  background: #232333;
+  color: #e2e8f0;
+  border: 1px solid #323246;
+  border-radius: 7px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.actEditBtn:hover {
+  background: #2e2e44;
+  color: #fff;
+}
+
+.actModalBody {
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.actModalSection {
+  border-top: 1px solid #262636;
+  padding-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.actModalSectionLabel {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.actGalleryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.actAddMediaBtn {
+  background: #2563eb;
+  color: #fff;
+  padding: 0.4rem 0.85rem;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actAddMediaBtn.disabled,
+.uploadCoverLabel.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.actMediaGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.actMediaCard {
+  background: #0d0d12;
+  border: 1px solid #262636;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.actMediaPreviewWrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #000;
+}
+
+.actMediaPreview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.actMediaTypeTag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.actMediaRemoveBtn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 0;
+  background: rgba(220, 38, 38, 0.9);
+  color: #fff;
+  font-size: 0.72rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.actMediaCaptionInput {
+  border: 0 !important;
+  border-top: 1px solid #262636 !important;
+  border-radius: 0 !important;
+  padding: 0.4rem 0.55rem !important;
+  font-size: 0.75rem !important;
+  background: #0d0d12 !important;
+}
+
+.actMediaEmptyHint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #64748b;
 }
 </style>
