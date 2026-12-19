@@ -1425,6 +1425,28 @@
                   </label>
                 </div>
 
+                <!-- Live Upload Progress Bar -->
+                <div
+                  v-if="activityModal.uploadingBanner || activityModal.uploadingMedia"
+                  class="actUploadProgressBox"
+                >
+                  <div class="actUploadProgressMeta">
+                    <span class="actUploadFileName" :title="activityModal.uploadFileName">
+                      {{ activityModal.uploadFileName || 'Dosya yükleniyor...' }}
+                    </span>
+                    <span class="actUploadPercentBadge">%{{ activityModal.uploadPercent }}</span>
+                  </div>
+                  <div class="actUploadProgressTrack">
+                    <div
+                      class="actUploadProgressFill"
+                      :style="{ width: `${activityModal.uploadPercent}%` }"
+                    ></div>
+                  </div>
+                  <div class="actUploadStatusText">
+                    {{ activityModal.uploadStatusText || 'Yükleniyor...' }}
+                  </div>
+                </div>
+
                 <div v-if="activityModal.media.length" class="actMediaGrid">
                   <div
                     v-for="(mItem, mIdx) in activityModal.media"
@@ -1837,24 +1859,76 @@ async function handleFilesSelect(e: Event) {
   target.value = ''
 }
 
+function xhrPostFormData<T = any>(
+  url: string,
+  formData: FormData,
+  onRatio?: (ratio: number) => void
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    xhr.withCredentials = true
+
+    if (onRatio && xhr.upload) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onRatio(Math.min(1, event.loaded / event.total))
+        }
+      }
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText))
+        } catch {
+          resolve({} as T)
+        }
+      } else {
+        let statusMessage = `HTTP ${xhr.status}`
+        try {
+          const parsed = JSON.parse(xhr.responseText)
+          if (parsed?.statusMessage) statusMessage = parsed.statusMessage
+        } catch {}
+        reject({ data: { statusMessage }, message: statusMessage })
+      }
+    }
+
+    xhr.onerror = () => {
+      reject(new Error('Ağ hatası oluştu. Lütfen tekrar deneyin.'))
+    }
+
+    xhr.send(formData)
+  })
+}
+
 async function uploadFileToR2Client(
   file: File,
   folder: string,
-  onProgress?: (status: string) => void
+  onProgress?: (status: string) => void,
+  onPercent?: (percent: number) => void
 ): Promise<{ success: boolean; key: string; href: string }> {
   const CHUNK_SIZE = 3 * 1024 * 1024 // 3 MB per chunk (well below Vercel's 4.5 MB request limit)
 
   // 1. Direct upload for files <= 3.5 MB
   if (file.size <= 3.5 * 1024 * 1024) {
     if (onProgress) onProgress('Yükleniyor...')
+    if (onPercent) onPercent(5)
     const formData = new FormData()
     formData.append('file', file)
     formData.append('folder', folder)
 
-    return await $fetch<{ success: boolean; key: string; href: string }>('/api/admin/upload', {
-      method: 'POST',
-      body: formData
-    })
+    const res = await xhrPostFormData<{ success: boolean; key: string; href: string }>(
+      '/api/admin/upload',
+      formData,
+      (ratio) => {
+        const pct = Math.min(98, Math.round(ratio * 100))
+        if (onPercent) onPercent(pct)
+        if (onProgress) onProgress(`Yükleniyor... (%${pct})`)
+      }
+    )
+    if (onPercent) onPercent(100)
+    return res
   }
 
   // 2. Chunked upload for larger files (> 3.5 MB)
@@ -1865,27 +1939,30 @@ async function uploadFileToR2Client(
     const start = i * CHUNK_SIZE
     const end = Math.min(start + CHUNK_SIZE, file.size)
     const chunkBlob = file.slice(start, end)
-    const percent = Math.round(((i + 1) / totalChunks) * 100)
+    const basePct = Math.round((i / totalChunks) * 95)
 
     if (onProgress) {
-      onProgress(`Parça ${i + 1}/${totalChunks} (%${percent})`)
+      onProgress(`Parça ${i + 1}/${totalChunks} (%${basePct})`)
     }
+    if (onPercent) onPercent(basePct)
 
     const chunkFormData = new FormData()
     chunkFormData.append('uploadId', uploadId)
     chunkFormData.append('chunkIndex', String(i))
     chunkFormData.append('chunk', chunkBlob, `chunk-${i}`)
 
-    await $fetch('/api/admin/upload-chunk', {
-      method: 'POST',
-      body: chunkFormData
+    await xhrPostFormData('/api/admin/upload-chunk', chunkFormData, (ratio) => {
+      const pct = Math.min(95, Math.round(((i + ratio) / totalChunks) * 95))
+      if (onPercent) onPercent(pct)
+      if (onProgress) onProgress(`Parça ${i + 1}/${totalChunks} (%${pct})`)
     })
   }
 
   // 3. Complete and assemble chunks on server
   if (onProgress) onProgress('Dosya birleştiriliyor...')
+  if (onPercent) onPercent(97)
 
-  return await $fetch<{ success: boolean; key: string; href: string }>('/api/admin/upload-complete', {
+  const completeRes = await $fetch<{ success: boolean; key: string; href: string }>('/api/admin/upload-complete', {
     method: 'POST',
     body: {
       uploadId,
@@ -1895,6 +1972,8 @@ async function uploadFileToR2Client(
       contentType: file.type || 'application/octet-stream'
     }
   })
+  if (onPercent) onPercent(100)
+  return completeRes
 }
 
 async function uploadSingleOrGroupFiles(files: File[], defaultTitle: string) {
@@ -2791,6 +2870,9 @@ const activityModal = ref({
   uploadingBanner: false,
   uploadingMedia: false,
   uploadProgressText: '',
+  uploadPercent: 0,
+  uploadFileName: '',
+  uploadStatusText: '',
   error: ''
 })
 
@@ -2820,6 +2902,9 @@ function openActivityModal(idx: number) {
       uploadingBanner: false,
       uploadingMedia: false,
       uploadProgressText: '',
+      uploadPercent: 0,
+      uploadFileName: '',
+      uploadStatusText: '',
       error: ''
     }
   } else {
@@ -2837,6 +2922,9 @@ function openActivityModal(idx: number) {
       uploadingBanner: false,
       uploadingMedia: false,
       uploadProgressText: '',
+      uploadPercent: 0,
+      uploadFileName: '',
+      uploadStatusText: '',
       error: ''
     }
   }
@@ -2848,9 +2936,21 @@ async function handleActivityModalBannerUpload(e: Event) {
   const file = target.files[0]
 
   activityModal.value.uploadingBanner = true
+  activityModal.value.uploadPercent = 0
+  activityModal.value.uploadFileName = file.name
+  activityModal.value.uploadStatusText = 'Afiş yükleniyor...'
   activityModal.value.error = ''
   try {
-    const res = await uploadFileToR2Client(file, 'flyers')
+    const res = await uploadFileToR2Client(
+      file,
+      'flyers',
+      (status) => {
+        activityModal.value.uploadStatusText = status
+      },
+      (pct) => {
+        activityModal.value.uploadPercent = pct
+      }
+    )
     if (res.success && res.href) {
       activityModal.value.bannerImage = res.href
     }
@@ -2858,6 +2958,9 @@ async function handleActivityModalBannerUpload(e: Event) {
     activityModal.value.error = 'Afiş yüklenemedi: ' + (err.data?.statusMessage || err.message)
   } finally {
     activityModal.value.uploadingBanner = false
+    activityModal.value.uploadPercent = 0
+    activityModal.value.uploadFileName = ''
+    activityModal.value.uploadStatusText = ''
     target.value = ''
   }
 }
@@ -2868,14 +2971,27 @@ async function handleActivityMediaUpload(e: Event) {
 
   const files = Array.from(target.files)
   activityModal.value.uploadingMedia = true
+  activityModal.value.uploadPercent = 0
   activityModal.value.error = ''
 
   try {
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
       activityModal.value.uploadProgressText = `${i + 1}/${files.length}`
+      activityModal.value.uploadFileName = file.name
+      activityModal.value.uploadStatusText = `Dosya ${i + 1}/${files.length} hazırlanıyor...`
       const isVideo = file.type.startsWith('video/')
-      const res = await uploadFileToR2Client(file, 'activities')
+      const res = await uploadFileToR2Client(
+        file,
+        'activities',
+        (status) => {
+          activityModal.value.uploadStatusText = `Dosya ${i + 1}/${files.length} · ${status}`
+        },
+        (filePct) => {
+          const totalPct = Math.round(((i + filePct / 100) / files.length) * 100)
+          activityModal.value.uploadPercent = Math.min(100, totalPct)
+        }
+      )
       if (res.success && res.href) {
         activityModal.value.media.push({
           type: isVideo ? 'video' : 'image',
@@ -2889,6 +3005,9 @@ async function handleActivityMediaUpload(e: Event) {
   } finally {
     activityModal.value.uploadingMedia = false
     activityModal.value.uploadProgressText = ''
+    activityModal.value.uploadPercent = 0
+    activityModal.value.uploadFileName = ''
+    activityModal.value.uploadStatusText = ''
     target.value = ''
   }
 }
@@ -5070,5 +5189,60 @@ input:focus, textarea:focus, select:focus {
   margin: 0;
   font-size: 0.8rem;
   color: #64748b;
+}
+
+/* Upload Progress Bar inside Activity Modal */
+.actUploadProgressBox {
+  background: #0d0d12;
+  border: 1px solid #2e3450;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.actUploadProgressMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.actUploadFileName {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.actUploadPercentBadge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.actUploadProgressTrack {
+  width: 100%;
+  height: 8px;
+  border-radius: 9999px;
+  background: #1f2438;
+  overflow: hidden;
+}
+
+.actUploadProgressFill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+  transition: width 0.18s ease;
+}
+
+.actUploadStatusText {
+  font-size: 0.75rem;
+  color: #94a3b8;
 }
 </style>
