@@ -23,7 +23,10 @@
 
           <div class="pdfTitleWrap">
             <div class="pdfTitle" :title="file?.name">{{ file?.name }}</div>
-            <div v-if="file?.folderPath" class="pdfSubtitle" :title="file?.folderPath">
+            <div v-if="pageCount > 0 && !isImage" class="pdfSubtitle">
+              {{ pageCount }} sayfa
+            </div>
+            <div v-else-if="file?.folderPath" class="pdfSubtitle" :title="file?.folderPath">
               {{ file?.folderPath }}
             </div>
           </div>
@@ -66,10 +69,10 @@
           </div>
         </header>
 
-        <!-- Zero-Transform Full-Bleed Viewer Body -->
-        <div class="pdfModalBody">
+        <!-- Full-Width PDF.js Canvas Viewer Body -->
+        <div ref="scrollContainerRef" class="pdfModalBody">
           <div v-if="loading" class="pdfLoadingOverlay">
-            <v-progress-circular indeterminate color="primary" size="48" width="4" class="mb-3"></v-progress-circular>
+            <v-progress-circular indeterminate color="primary" size="46" width="4" class="mb-3"></v-progress-circular>
             <span class="text-body-2 font-weight-medium">Dosya yükleniyor...</span>
           </div>
 
@@ -84,23 +87,12 @@
             />
           </div>
 
-          <!-- Full-Width/Height PDF Iframe -->
-          <iframe
-            v-else-if="iframeSrc && !loadError"
-            :key="iframeSrc"
-            :src="iframeSrc"
-            class="pdfIframe"
-            title="PDF Önizleme"
-            @load="loading = false"
-            @error="loading = false; loadError = true"
-          ></iframe>
-
           <!-- Fallback Error State -->
-          <div v-else class="pdfErrorState">
+          <div v-else-if="loadError" class="pdfErrorState">
             <v-icon icon="mdi-alert-circle-outline" color="warning" size="56" class="mb-3"></v-icon>
             <p class="text-h6 font-weight-bold mb-2">Önizleme yüklenemedi</p>
             <p class="text-body-2 mb-5" style="max-width: 440px; color: rgba(255,255,255,0.75);">
-              Tarayıcınız bu dosyayı yerleşik görüntüleyicide açamıyor olabilir. Dosyayı doğrudan indirebilir veya yeni sekmede açabilirsiniz.
+              Dosyayı doğrudan indirebilir veya yeni sekmede açabilirsiniz.
             </p>
             <div class="d-flex flex-wrap justify-center gap-2">
               <v-btn
@@ -128,6 +120,9 @@
               </v-btn>
             </div>
           </div>
+
+          <!-- Crisp Full-Width PDF Pages rendered via PDF.js -->
+          <div v-else ref="pagesContainerRef" class="pdfPagesContainer"></div>
         </div>
       </div>
     </div>
@@ -135,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import type { SohbetFile } from '~/server/api/sohbets/index.get'
 
 const props = defineProps<{
@@ -148,11 +143,19 @@ const emit = defineEmits<{
   (e: 'play-audio', file: SohbetFile): void
 }>()
 
-const loading = ref(true)
+const scrollContainerRef = ref<HTMLElement | null>(null)
+const pagesContainerRef = ref<HTMLElement | null>(null)
+
+const loading = ref(false)
 const loadError = ref(false)
-let timeoutId: ReturnType<typeof setTimeout> | null = null
+const pageCount = ref(0)
+
+let activeRenderRun = 0
+let currentPdfDoc: any = null
+let resizeTimer: ReturnType<typeof setTimeout> | null = null
 let hasPushedHistory = false
 let previousBodyOverflow = ''
+let lastRenderedWidth = 0
 
 const isImage = computed(() => {
   if (!props.file) return false
@@ -167,7 +170,114 @@ const isImage = computed(() => {
   )
 })
 
-const iframeSrc = computed(() => props.file?.previewUrl || '')
+async function renderPdfPages(url: string) {
+  if (!import.meta.client) return
+  const runId = ++activeRenderRun
+  loading.value = true
+  loadError.value = false
+  pageCount.value = 0
+
+  await nextTick()
+  const container = pagesContainerRef.value
+  const scroller = scrollContainerRef.value
+  if (!container || !scroller) return
+
+  container.innerHTML = ''
+  scroller.scrollTop = 0
+
+  try {
+    const pdfjsLib = await import('pdfjs-dist')
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
+
+    if (currentPdfDoc) {
+      try {
+        await currentPdfDoc.destroy()
+      } catch {}
+      currentPdfDoc = null
+    }
+
+    const loadingTask = pdfjsLib.getDocument({
+      url,
+      withCredentials: false
+    })
+    const pdfDoc = await loadingTask.promise
+
+    if (runId !== activeRenderRun) {
+      try {
+        await pdfDoc.destroy()
+      } catch {}
+      return
+    }
+
+    currentPdfDoc = pdfDoc
+    pageCount.value = pdfDoc.numPages
+
+    await paintAllPages(pdfDoc, runId)
+  } catch (err) {
+    if (runId !== activeRenderRun) return
+    console.warn('PDF.js render failed:', err)
+    loadError.value = true
+  } finally {
+    if (runId === activeRenderRun) {
+      loading.value = false
+    }
+  }
+}
+
+async function paintAllPages(pdfDoc: any, runId: number) {
+  const container = pagesContainerRef.value
+  const scroller = scrollContainerRef.value
+  if (!container || !scroller) return
+
+  container.innerHTML = ''
+
+  const isCompact = window.innerWidth <= 959
+  const horizontalPadding = isCompact ? 0 : 24
+  const availableWidth = Math.max(280, scroller.clientWidth - horizontalPadding)
+  lastRenderedWidth = scroller.clientWidth
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
+
+  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+    if (runId !== activeRenderRun) return
+
+    const page = await pdfDoc.getPage(pageNum)
+    if (runId !== activeRenderRun) return
+
+    const baseViewport = page.getViewport({ scale: 1 })
+    const fitScale = availableWidth / baseViewport.width
+    const viewport = page.getViewport({ scale: fitScale * dpr })
+
+    const canvas = document.createElement('canvas')
+    canvas.className = 'pdfPageCanvas'
+    canvas.width = Math.floor(viewport.width)
+    canvas.height = Math.floor(viewport.height)
+    canvas.style.width = `${Math.floor(availableWidth)}px`
+    canvas.style.height = `${Math.floor(baseViewport.height * fitScale)}px`
+
+    container.appendChild(canvas)
+
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      await page.render({
+        canvasContext: ctx,
+        viewport
+      }).promise
+    }
+  }
+}
+
+function handleResize() {
+  if (!props.modelValue || !currentPdfDoc || isImage.value) return
+  if (resizeTimer) clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    const scroller = scrollContainerRef.value
+    if (!scroller) return
+    if (Math.abs(scroller.clientWidth - lastRenderedWidth) < 20) return
+    const runId = ++activeRenderRun
+    paintAllPages(currentPdfDoc, runId).catch(() => {})
+  }, 180)
+}
 
 function onPopState() {
   if (props.modelValue) {
@@ -187,6 +297,7 @@ function onOpen() {
   previousBodyOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('resize', handleResize)
   if (!hasPushedHistory) {
     window.history.pushState({ pdfViewerOpen: true }, '')
     window.addEventListener('popstate', onPopState)
@@ -196,8 +307,21 @@ function onOpen() {
 
 function onClose(goBack: boolean) {
   if (!import.meta.client) return
+  activeRenderRun++
+  if (resizeTimer) {
+    clearTimeout(resizeTimer)
+    resizeTimer = null
+  }
+  if (currentPdfDoc) {
+    try {
+      currentPdfDoc.destroy()
+    } catch {}
+    currentPdfDoc = null
+  }
+  pageCount.value = 0
   document.body.style.overflow = previousBodyOverflow
   window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('resize', handleResize)
   window.removeEventListener('popstate', onPopState)
   if (hasPushedHistory) {
     hasPushedHistory = false
@@ -212,39 +336,24 @@ function closeModal() {
 }
 
 watch(
-  () => props.modelValue,
-  (isOpen) => {
-    if (isOpen) {
-      loading.value = true
-      loadError.value = false
-      if (timeoutId) clearTimeout(timeoutId)
-      timeoutId = setTimeout(() => {
-        loading.value = false
-      }, 8000)
+  () => [props.modelValue, props.file?.previewUrl] as const,
+  ([isOpen, url]) => {
+    if (isOpen && url) {
       onOpen()
-    } else {
-      if (timeoutId) clearTimeout(timeoutId)
+      if (isImage.value) {
+        loading.value = true
+        loadError.value = false
+      } else {
+        renderPdfPages(url)
+      }
+    } else if (!isOpen) {
       onClose(true)
     }
   },
   { immediate: true }
 )
 
-watch(
-  () => props.file,
-  () => {
-    if (!props.modelValue) return
-    loading.value = true
-    loadError.value = false
-    if (timeoutId) clearTimeout(timeoutId)
-    timeoutId = setTimeout(() => {
-      loading.value = false
-    }, 8000)
-  }
-)
-
 onBeforeUnmount(() => {
-  if (timeoutId) clearTimeout(timeoutId)
   onClose(false)
 })
 </script>
@@ -268,7 +377,7 @@ onBeforeUnmount(() => {
   height: min(92vh, 100%);
   display: flex;
   flex-direction: column;
-  background: #232325;
+  background: #f5f5f7;
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
@@ -344,33 +453,48 @@ onBeforeUnmount(() => {
   position: relative;
   flex: 1 1 0%;
   width: 100%;
-  height: 100%;
   min-height: 0;
-  background: #232325;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: #e5e5ea;
+}
+
+.pdfPagesContainer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 28px;
+}
+
+.pdfPagesContainer :deep(.pdfPageCanvas) {
+  display: block;
+  max-width: 100%;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
 }
 
 .pdfLoadingOverlay {
-  position: absolute;
-  inset: 0;
+  position: sticky;
+  top: 0;
   z-index: 4;
+  min-height: 240px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(35, 35, 37, 0.9);
-  color: #ffffff;
-  pointer-events: none;
+  color: #1d1d1f;
 }
 
 .pdfImageWrap {
-  position: absolute;
-  inset: 0;
+  min-height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 12px;
-  overflow: auto;
 }
 
 .pdfImageEl {
@@ -380,25 +504,15 @@ onBeforeUnmount(() => {
   border-radius: 10px;
 }
 
-.pdfIframe {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-  background: #232325;
-}
-
 .pdfErrorState {
-  position: absolute;
-  inset: 0;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 32px 20px;
   text-align: center;
+  background: #232325;
   color: #ffffff;
 }
 
@@ -410,7 +524,7 @@ onBeforeUnmount(() => {
 @media (max-width: 959px) {
   .pdfBackdrop {
     padding: 0;
-    background: #232325;
+    background: #e5e5ea;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -422,6 +536,16 @@ onBeforeUnmount(() => {
     max-height: 100%;
     border-radius: 0;
     box-shadow: none;
+  }
+
+  .pdfPagesContainer {
+    padding: 0 0 24px;
+    gap: 8px;
+  }
+
+  .pdfPagesContainer :deep(.pdfPageCanvas) {
+    border-radius: 0;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
   }
 }
 </style>
